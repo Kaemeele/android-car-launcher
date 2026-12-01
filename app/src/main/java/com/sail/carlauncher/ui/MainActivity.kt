@@ -63,31 +63,10 @@ class MainActivity : ComponentActivity() {
                 onOpenWaze = { launchPackage("com.waze") },
                 onOpenMaps = { launchPackage("com.google.android.apps.maps") },
                 onOpenYouTube = { launchPackage("com.google.android.youtube") },
-                onEnableSplitScreen = { enableSplitScreen() },
-                onToggleBrightness = { isDay ->
-                    coreService?.applyDayNightBrightness(isDay)
-                },
                 onAnswerOnCar = { CallStateManager.answerOnCar(this) },
                 onAnswerOnPhone = { CallStateManager.answerOnPhone(this) },
-                onRejectCall = { CallStateManager.rejectCall(this) },
-                onSimulateCall = { CallStateManager.simulateIncomingCall() }
+                onRejectCall = { CallStateManager.rejectCall(this) }
             )
-        }
-    }
-
-    private fun enableSplitScreen() {
-        val wazeIntent = packageManager.getLaunchIntentForPackage("com.waze")
-        val ytIntent = packageManager.getLaunchIntentForPackage("com.google.android.youtube")
-
-        if (wazeIntent != null) {
-            wazeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            startActivity(wazeIntent)
-        }
-        if (ytIntent != null) {
-            ytIntent.addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT
-            )
-            startActivity(ytIntent)
         }
     }
 

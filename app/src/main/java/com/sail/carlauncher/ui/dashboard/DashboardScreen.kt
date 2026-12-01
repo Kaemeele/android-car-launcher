@@ -23,8 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Brightness4
-import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.DirectionsCar
@@ -33,7 +31,6 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Splitscreen
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -79,17 +76,13 @@ fun DashboardScreen(
     onOpenWaze: () -> Unit,
     onOpenMaps: () -> Unit = {},
     onOpenYouTube: () -> Unit,
-    onEnableSplitScreen: () -> Unit,
-    onToggleBrightness: (Boolean) -> Unit = {},
     onAnswerOnCar: () -> Unit = {},
     onAnswerOnPhone: () -> Unit = {},
-    onRejectCall: () -> Unit = {},
-    onSimulateCall: () -> Unit = {}
+    onRejectCall: () -> Unit = {}
 ) {
     val isInPreview = LocalInspectionMode.current
-    var isDayBrightness by remember { mutableStateOf(true) }
-    var clockText by remember { mutableStateOf("23:55") }
-    var dateText by remember { mutableStateOf("Lun, 30 Nov") }
+    var clockText by remember { mutableStateOf("00:05") }
+    var dateText by remember { mutableStateOf("Mar, 01 Dic") }
 
     if (!isInPreview) {
         LaunchedEffect(Unit) {
@@ -134,110 +127,119 @@ fun DashboardScreen(
                         .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
+                    OfflineVectorMap(
+                        latitude = telemetry.latitude,
+                        longitude = telemetry.longitude,
+                        bearingDeg = telemetry.bearingDeg,
+                        speedKmh = telemetry.speedKmh,
+                        modifier = Modifier
+                            .weight(0.46f)
+                            .fillMaxHeight()
+                    )
+
                     Column(
                         modifier = Modifier
-                            .weight(0.42f)
+                            .weight(0.54f)
                             .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        OemCard(modifier = Modifier.fillMaxWidth()) {
+                        OemCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(0.50f),
+                            borderColor = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else OemColors.SilverBorder
+                        ) {
                             Row(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                    .fillMaxSize()
+                                    .padding(horizontal = 24.dp, vertical = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text(
-                                    text = clockText,
-                                    fontSize = 44.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                                Column(horizontalAlignment = Alignment.End) {
-                                    Text(
-                                        text = dateText,
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = OemColors.Silver
-                                    )
+                                Column(
+                                    modifier = Modifier.weight(0.42f),
+                                    verticalArrangement = Arrangement.Center
+                                ) {
                                     Text(
                                         text = "CHEVROLET SAIL",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = 1.2.sp,
+                                        letterSpacing = 1.4.sp,
                                         color = OemColors.RoyalGold
                                     )
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Text(
+                                        text = clockText,
+                                        fontSize = 52.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        lineHeight = 54.sp
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = dateText,
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = OemColors.Silver
+                                    )
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Text(
+                                        text = "Rumbo ${telemetry.bearingDeg.toInt()}°  •  ${telemetry.altitudeMeters.toInt()} m",
+                                        fontSize = 14.sp,
+                                        color = OemColors.TextSecondary
+                                    )
                                 }
+
+                                OemSpeedometer(
+                                    speedKmh = telemetry.speedKmh,
+                                    isLimitExceeded = telemetry.isSpeedLimitExceeded,
+                                    modifier = Modifier
+                                        .weight(0.58f)
+                                        .fillMaxHeight()
+                                )
                             }
                         }
 
-                        OemCard(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(1f),
-                            borderColor = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else OemColors.SilverBorder
-                        ) {
-                            OemSpeedometer(
-                                speedKmh = telemetry.speedKmh,
-                                bearingDeg = telemetry.bearingDeg,
-                                altitudeMeters = telemetry.altitudeMeters,
-                                isLimitExceeded = telemetry.isSpeedLimitExceeded,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(16.dp)
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                .weight(0.22f),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             OemTelemetryTile(
                                 icon = Icons.Default.BatteryChargingFull,
                                 label = "BATERÍA",
                                 value = "${obdData.batteryVoltage}V",
                                 valueColor = OemColors.RoyalGold,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             OemTelemetryTile(
                                 icon = Icons.Default.Thermostat,
                                 label = "REFRIGERANTE",
                                 value = "${obdData.coolantTempC}°C",
                                 valueColor = if (obdData.coolantTempC > 102) OemColors.AlertRed else OemColors.OkGreen,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                             OemTelemetryTile(
                                 icon = Icons.Default.DirectionsCar,
                                 label = "MOTOR",
                                 value = if (!obdData.isConnected) "OFF" else if (obdData.dtcCodes.isEmpty()) "OK" else "${obdData.dtcCodes.size} DTC",
                                 valueColor = if (!obdData.isConnected) OemColors.TextSecondary else if (obdData.dtcCodes.isEmpty()) OemColors.OkGreen else OemColors.RoyalGold,
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
                             )
                         }
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(0.58f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        OfflineVectorMap(
-                            latitude = telemetry.latitude,
-                            longitude = telemetry.longitude,
-                            bearingDeg = telemetry.bearingDeg,
-                            speedKmh = telemetry.speedKmh,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.60f)
-                        )
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.24f),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                .weight(0.28f),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             OemShortcutButton(
                                 label = "Waze",
@@ -270,41 +272,6 @@ fun DashboardScreen(
                                     .fillMaxHeight()
                             )
                         }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.16f),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            OemBottomBarButton(
-                                label = "Dividida (Waze + YT)",
-                                icon = Icons.Default.Splitscreen,
-                                onClick = onEnableSplitScreen,
-                                modifier = Modifier
-                                    .weight(1.25f)
-                                    .fillMaxHeight()
-                            )
-                            OemBottomBarButton(
-                                label = if (isDayBrightness) "Brillo Día" else "Brillo Noche",
-                                icon = if (isDayBrightness) Icons.Default.Brightness7 else Icons.Default.Brightness4,
-                                onClick = {
-                                    isDayBrightness = !isDayBrightness
-                                    onToggleBrightness(isDayBrightness)
-                                },
-                                modifier = Modifier
-                                    .weight(0.9f)
-                                    .fillMaxHeight()
-                            )
-                            OemBottomBarButton(
-                                label = "Simular Llamada",
-                                icon = Icons.Default.PhoneInTalk,
-                                onClick = onSimulateCall,
-                                modifier = Modifier
-                                    .weight(0.95f)
-                                    .fillMaxHeight()
-                            )
-                        }
                     }
                 }
             }
@@ -328,7 +295,7 @@ private fun IncomingCallCockpitBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -338,7 +305,7 @@ private fun IncomingCallCockpitBanner(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(50.dp)
                         .clip(CircleShape)
                         .background(OemColors.RoyalBlue),
                     contentAlignment = Alignment.Center
@@ -347,22 +314,22 @@ private fun IncomingCallCockpitBanner(
                         imageVector = Icons.Default.PhoneInTalk,
                         contentDescription = null,
                         tint = OemColors.RoyalGold,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(26.dp)
                     )
                 }
-                Spacer(modifier = Modifier.width(16.dp))
+                Spacer(modifier = Modifier.width(14.dp))
                 Column {
                     Text(
                         text = "LLAMADA ENTRANTE • ${callState.sourceApp.uppercase()}",
                         color = OemColors.RoyalGold,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.2.sp
                     )
                     Text(
                         text = callState.callerName,
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -371,7 +338,7 @@ private fun IncomingCallCockpitBanner(
                         Text(
                             text = callState.callerDetail,
                             color = OemColors.Silver,
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -385,22 +352,22 @@ private fun IncomingCallCockpitBanner(
             ) {
                 Button(
                     onClick = onAnswerOnCar,
-                    modifier = Modifier.height(58.dp),
+                    modifier = Modifier.height(54.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
                     border = BorderStroke(1.dp, OemColors.OkGreen),
-                    contentPadding = PaddingValues(horizontal = 18.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Call,
                         contentDescription = null,
                         tint = OemColors.OkGreen,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Auto (Manos Libres)",
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -408,22 +375,22 @@ private fun IncomingCallCockpitBanner(
 
                 Button(
                     onClick = onAnswerOnPhone,
-                    modifier = Modifier.height(58.dp),
+                    modifier = Modifier.height(54.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
                     border = BorderStroke(1.dp, OemColors.Silver),
-                    contentPadding = PaddingValues(horizontal = 18.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.PhoneAndroid,
                         contentDescription = null,
                         tint = OemColors.Silver,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Teléfono",
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White
                     )
@@ -431,21 +398,21 @@ private fun IncomingCallCockpitBanner(
 
                 Button(
                     onClick = onRejectCall,
-                    modifier = Modifier.height(58.dp),
+                    modifier = Modifier.height(54.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = OemColors.AlertRed),
-                    contentPadding = PaddingValues(horizontal = 18.dp)
+                    contentPadding = PaddingValues(horizontal = 16.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.CallEnd,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = "Colgar",
-                        fontSize = 16.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -481,30 +448,31 @@ private fun OemTelemetryTile(
     OemCard(modifier = modifier) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = OemColors.Silver,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = label,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = OemColors.TextSecondary,
                     maxLines = 1
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = value,
-                fontSize = 20.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
                 color = valueColor,
                 maxLines = 1
@@ -516,21 +484,22 @@ private fun OemTelemetryTile(
 @Composable
 private fun OemSpeedometer(
     speedKmh: Int,
-    bearingDeg: Float,
-    altitudeMeters: Double,
     isLimitExceeded: Boolean,
     modifier: Modifier = Modifier
 ) {
     val maxSpeed = 180f
     val progress = (speedKmh / maxSpeed).coerceIn(0f, 1f)
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    Box(
+        modifier = modifier.padding(4.dp),
+        contentAlignment = Alignment.Center
+    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 14.dp.toPx()
-            val diameter = size.minDimension - strokeWidth
+            val strokeWidth = 12.dp.toPx()
+            val diameter = (size.minDimension - strokeWidth * 2f).coerceAtLeast(40f)
             val topLeft = Offset(
                 x = (size.width - diameter) / 2f,
-                y = (size.height - diameter) / 2f + 10.dp.toPx()
+                y = (size.height - diameter) / 2f + 6.dp.toPx()
             )
             val arcSize = Size(diameter, diameter)
 
@@ -563,30 +532,17 @@ private fun OemSpeedometer(
         ) {
             Text(
                 text = "$speedKmh",
-                fontSize = 84.sp,
+                fontSize = 66.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (isLimitExceeded) OemColors.AlertRed else Color.White,
-                lineHeight = 84.sp
+                lineHeight = 68.sp
             )
             Text(
                 text = "km/h",
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
                 color = OemColors.RoyalGold
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                Text(
-                    text = "Rumbo ${bearingDeg.toInt()}°",
-                    fontSize = 14.sp,
-                    color = OemColors.Silver
-                )
-                Text(
-                    text = "Alt ${altitudeMeters.toInt()} m",
-                    fontSize = 14.sp,
-                    color = OemColors.Silver
-                )
-            }
         }
     }
 }
@@ -608,17 +564,17 @@ private fun OemShortcutButton(
         colors = ButtonDefaults.buttonColors(containerColor = containerColor),
         contentPadding = PaddingValues(12.dp)
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(30.dp)
+                modifier = Modifier.size(34.dp)
             )
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = label,
                 fontSize = 16.sp,
@@ -627,39 +583,6 @@ private fun OemShortcutButton(
                 maxLines = 1
             )
         }
-    }
-}
-
-@Composable
-private fun OemBottomBarButton(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Button(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, OemColors.SilverBorder),
-        colors = ButtonDefaults.buttonColors(containerColor = OemColors.Surface),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = OemColors.RoyalGold,
-            modifier = Modifier.size(20.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = label,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            color = OemColors.Silver,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -683,9 +606,7 @@ fun DashboardScreenPreview() {
         ),
         onOpenWaze = {},
         onOpenMaps = {},
-        onOpenYouTube = {},
-        onEnableSplitScreen = {},
-        onToggleBrightness = {}
+        onOpenYouTube = {}
     )
 }
 
@@ -716,8 +637,6 @@ fun IncomingCallPreview() {
         ),
         onOpenWaze = {},
         onOpenMaps = {},
-        onOpenYouTube = {},
-        onEnableSplitScreen = {},
-        onToggleBrightness = {}
+        onOpenYouTube = {}
     )
 }
