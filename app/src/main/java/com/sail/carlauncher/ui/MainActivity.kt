@@ -1,5 +1,6 @@
 package com.sail.carlauncher.ui
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -11,6 +12,7 @@ import android.os.IBinder
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,20 +30,29 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class MainActivity : ComponentActivity(), VoiceCommandExecutor {
 
     private var coreService by mutableStateOf<CarCoreService?>(null)
+    private var isServiceBound = false
     private lateinit var voiceManager: VoiceAssistantManager
     private lateinit var steeringMediaSession: MediaSession
 
     private val fallbackTelemetry = MutableStateFlow(TelemetryState())
     private val fallbackObd = MutableStateFlow(ObdData())
 
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        startAndBindCoreService()
+    }
+
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             val binder = service as CarCoreService.LocalBinder
             coreService = binder.getService()
+            isServiceBound = true
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
             coreService = null
+            isServiceBound = false
         }
     }
 
@@ -49,10 +60,8 @@ class MainActivity : ComponentActivity(), VoiceCommandExecutor {
         super.onCreate(savedInstanceState)
         voiceManager = VoiceAssistantManager(this, this)
         setupSteeringWheelMediaSession()
-
-        val intent = Intent(this, CarCoreService::class.java)
-        ContextCompat.startForegroundService(this, intent)
-        bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+        requestRuntimePermissions()
+        startAndBindCoreService()
 
         setContent {
             val telemetry by (coreService?.telemetry ?: fallbackTelemetry).collectAsState()
@@ -191,9 +200,39 @@ class MainActivity : ComponentActivity(), VoiceCommandExecutor {
         startActivity(intent)
     }
 
+    private fun requestRuntimePermissions() {
+        val permissions = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION,
+            Manifest.permission.RECORD_AUDIO
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+            permissions.add(Manifest.permission.BLUETOOTH_SCAN)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        permissionLauncher.launch(permissions.toTypedArray())
+    }
+
+    private fun startAndBindCoreService() {
+        val intent = Intent(this, CarCoreService::class.java)
+        try {
+            ContextCompat.startForegroundService(this, intent)
+        } catch (_: Exception) {
+        }
+        if (!isServiceBound) {
+            bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+        }
+    }
+
     override fun onDestroy() {
         super.onDestroy()
-        unbindService(serviceConnection)
+        if (isServiceBound) {
+            unbindService(serviceConnection)
+            isServiceBound = false
+        }
         steeringMediaSession.isActive = false
         steeringMediaSession.release()
         voiceManager.release()
