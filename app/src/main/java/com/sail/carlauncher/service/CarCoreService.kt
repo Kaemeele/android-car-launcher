@@ -22,7 +22,6 @@ import com.sail.carlauncher.data.location.GpsTelemetrySource
 import com.sail.carlauncher.data.location.TelemetryState
 import com.sail.carlauncher.data.obd.BluetoothDeviceItem
 import com.sail.carlauncher.data.obd.Elm327Client
-import com.sail.carlauncher.data.obd.MockObdSource
 import com.sail.carlauncher.data.obd.ObdData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,7 +31,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -62,12 +60,11 @@ class CarCoreService : Service() {
 
     private lateinit var gpsSource: GpsTelemetrySource
     private lateinit var elm327Client: Elm327Client
-    private val mockObdSource = MockObdSource()
 
     private val _telemetry = MutableStateFlow(TelemetryState())
     val telemetry: StateFlow<TelemetryState> = _telemetry.asStateFlow()
 
-    private val _obdData = MutableStateFlow(ObdData())
+    private val _obdData = MutableStateFlow(ObdData(connectionStatus = "Sin adaptador OBD2"))
     val obdData: StateFlow<ObdData> = _obdData.asStateFlow()
 
     private val _selectedObdMac = MutableStateFlow<String?>(null)
@@ -138,15 +135,25 @@ class CarCoreService : Service() {
                 elm327Client.start(serviceScope, targetAddress)
             } else {
                 elm327Client.stop()
+                _obdData.value = ObdData(
+                    isConnected = false,
+                    isSimulated = false,
+                    connectionStatus = "Sin adaptador OBD2"
+                )
             }
-            mockObdSource.start(serviceScope, null)
         }
 
         obdObserverJob = serviceScope.launch(Dispatchers.Default) {
-            combine(elm327Client.obdData, mockObdSource.obdData) { real, mock ->
-                if (real.isConnected) real else mock
-            }.collect { combined ->
-                _obdData.value = combined
+            elm327Client.obdData.collect { real ->
+                _obdData.value = if (real.isConnected) {
+                    real
+                } else {
+                    ObdData(
+                        isConnected = false,
+                        isSimulated = false,
+                        connectionStatus = "Sin adaptador OBD2"
+                    )
+                }
             }
         }
     }
@@ -245,7 +252,6 @@ class CarCoreService : Service() {
         }
         obdObserverJob?.cancel()
         elm327Client.stop()
-        mockObdSource.stop()
         serviceScope.cancel()
     }
 

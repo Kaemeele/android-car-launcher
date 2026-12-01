@@ -31,7 +31,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
@@ -77,6 +77,10 @@ fun DiagnosticsScreen(
     onRetryObd: () -> Unit = {}
 ) {
     var showBtDialog by remember { mutableStateOf(false) }
+    var showPermissionsDialog by remember { mutableStateOf(false) }
+
+    val connected = obdData.isConnected && !obdData.isSimulated
+    val statusText = if (connected) "OBD2 Conectado" else "Sin adaptador OBD2"
 
     CarTheme {
         Surface(
@@ -119,7 +123,7 @@ fun DiagnosticsScreen(
                                 color = OemColors.Surface,
                                 border = BorderStroke(
                                     1.dp,
-                                    if (obdData.isConnected && !obdData.isSimulated) OemColors.OkGreen else OemColors.RoyalGold
+                                    if (connected) OemColors.OkGreen else OemColors.SilverBorder
                                 )
                             ) {
                                 Row(
@@ -130,17 +134,11 @@ fun DiagnosticsScreen(
                                         modifier = Modifier
                                             .size(8.dp)
                                             .clip(CircleShape)
-                                            .background(
-                                                if (obdData.isConnected && !obdData.isSimulated) {
-                                                    OemColors.OkGreen
-                                                } else {
-                                                    OemColors.RoyalGold
-                                                }
-                                            )
+                                            .background(if (connected) OemColors.OkGreen else OemColors.TextSecondary)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
-                                        text = obdData.connectionStatus,
+                                        text = statusText,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = OemColors.Silver,
@@ -181,15 +179,21 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.47f),
+                        .weight(0.46f),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     DiagnosticDetailCard(
                         icon = Icons.Default.BatteryChargingFull,
                         title = "BATERÍA",
-                        value = "${obdData.batteryVoltage} V",
-                        subtitle = if (obdData.batteryVoltage >= 13.2f) "Alternador cargando normal" else "Voltaje en reposo",
-                        accentColor = OemColors.RoyalGold,
+                        value = if (connected) "${obdData.batteryVoltage} V" else "--",
+                        subtitle = if (!connected) {
+                            "Sin adaptador OBD2"
+                        } else if (obdData.batteryVoltage >= 13.2f) {
+                            "Alternador cargando normal"
+                        } else {
+                            "Voltaje en reposo"
+                        },
+                        accentColor = if (connected) OemColors.RoyalGold else OemColors.TextSecondary,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -198,9 +202,21 @@ fun DiagnosticsScreen(
                     DiagnosticDetailCard(
                         icon = Icons.Default.Thermostat,
                         title = "REFRIGERANTE",
-                        value = "${obdData.coolantTempC} °C",
-                        subtitle = if (obdData.coolantTempC > 102) "Temperatura elevada" else "Rango operativo normal",
-                        accentColor = if (obdData.coolantTempC > 102) OemColors.AlertRed else OemColors.OkGreen,
+                        value = if (connected) "${obdData.coolantTempC} °C" else "--",
+                        subtitle = if (!connected) {
+                            "Sin adaptador OBD2"
+                        } else if (obdData.coolantTempC > 102) {
+                            "Temperatura elevada"
+                        } else {
+                            "Rango operativo normal"
+                        },
+                        accentColor = if (!connected) {
+                            OemColors.TextSecondary
+                        } else if (obdData.coolantTempC > 102) {
+                            OemColors.AlertRed
+                        } else {
+                            OemColors.OkGreen
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -209,15 +225,15 @@ fun DiagnosticsScreen(
                     DiagnosticDetailCard(
                         icon = Icons.Default.DirectionsCar,
                         title = "ESTADO DEL MOTOR",
-                        value = if (!obdData.isConnected) "SIN CONEXIÓN" else if (obdData.dtcCodes.isEmpty()) "ÓPTIMO" else "${obdData.dtcCodes.size} FALLAS",
-                        subtitle = if (!obdData.isConnected) {
-                            "OBD2 en espera"
+                        value = if (!connected) "EN ESPERA" else if (obdData.dtcCodes.isEmpty()) "ÓPTIMO" else "${obdData.dtcCodes.size} FALLAS",
+                        subtitle = if (!connected) {
+                            "Conecta un adaptador ELM327"
                         } else if (obdData.dtcCodes.isEmpty()) {
                             "0 códigos DTC registrados"
                         } else {
                             obdData.dtcCodes.joinToString(", ")
                         },
-                        accentColor = if (!obdData.isConnected) {
+                        accentColor = if (!connected) {
                             OemColors.TextSecondary
                         } else if (obdData.dtcCodes.isEmpty()) {
                             OemColors.OkGreen
@@ -239,9 +255,9 @@ fun DiagnosticsScreen(
                     CompactDiagnosticCard(
                         icon = Icons.Default.Speed,
                         title = "RPM",
-                        value = "${obdData.rpm}",
-                        unit = "rpm",
-                        accentColor = Color.White,
+                        value = if (connected) "${obdData.rpm}" else "--",
+                        unit = if (connected) "rpm" else "",
+                        accentColor = if (connected) Color.White else OemColors.TextSecondary,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -249,9 +265,9 @@ fun DiagnosticsScreen(
                     CompactDiagnosticCard(
                         icon = Icons.Default.DirectionsCar,
                         title = "VELOCIDAD ECU",
-                        value = "${obdData.ecuSpeedKmh}",
-                        unit = "km/h",
-                        accentColor = OemColors.RoyalGold,
+                        value = if (connected) "${obdData.ecuSpeedKmh}" else "--",
+                        unit = if (connected) "km/h" else "",
+                        accentColor = if (connected) OemColors.RoyalGold else OemColors.TextSecondary,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -259,9 +275,9 @@ fun DiagnosticsScreen(
                     CompactDiagnosticCard(
                         icon = Icons.Default.Air,
                         title = "ADMISIÓN",
-                        value = "${obdData.intakeTempC}",
-                        unit = "°C",
-                        accentColor = OemColors.Silver,
+                        value = if (connected) "${obdData.intakeTempC}" else "--",
+                        unit = if (connected) "°C" else "",
+                        accentColor = if (connected) OemColors.Silver else OemColors.TextSecondary,
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -269,9 +285,15 @@ fun DiagnosticsScreen(
                     CompactDiagnosticCard(
                         icon = Icons.Default.Tune,
                         title = "CARGA",
-                        value = "${obdData.engineLoadPercent}",
-                        unit = "%",
-                        accentColor = if (obdData.engineLoadPercent > 85) OemColors.RoyalGold else OemColors.OkGreen,
+                        value = if (connected) "${obdData.engineLoadPercent}" else "--",
+                        unit = if (connected) "%" else "",
+                        accentColor = if (!connected) {
+                            OemColors.TextSecondary
+                        } else if (obdData.engineLoadPercent > 85) {
+                            OemColors.RoyalGold
+                        } else {
+                            OemColors.OkGreen
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
@@ -281,37 +303,13 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.14f),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        .weight(0.15f),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SettingsShortcutButton(
-                        icon = Icons.Default.LocationOn,
-                        label = "Permisos GPS / BT",
-                        onClick = onOpenAppPermissions,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                    SettingsShortcutButton(
-                        icon = Icons.Default.Notifications,
-                        label = "Acceso Notificaciones",
-                        onClick = onOpenNotificationAccess,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                    SettingsShortcutButton(
-                        icon = Icons.Default.Brightness6,
-                        label = "Permiso Brillo",
-                        onClick = onOpenWriteSettings,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                    SettingsShortcutButton(
+                    BottomActionButton(
                         icon = Icons.Default.Bluetooth,
-                        label = selectedObdMac ?: "Adaptador OBD2",
+                        label = if (selectedObdMac.isNullOrBlank()) "Adaptador OBD2" else "Adaptador OBD2 ($selectedObdMac)",
                         onClick = {
                             onRefreshPairedDevices()
                             showBtDialog = true
@@ -320,12 +318,12 @@ fun DiagnosticsScreen(
                             .weight(1f)
                             .fillMaxHeight()
                     )
-                    SettingsShortcutButton(
-                        icon = Icons.Default.Refresh,
-                        label = "Reconectar",
-                        onClick = onRetryObd,
+                    BottomActionButton(
+                        icon = Icons.Default.Security,
+                        label = "Permisos",
+                        onClick = { showPermissionsDialog = true },
                         modifier = Modifier
-                            .weight(0.8f)
+                            .weight(1f)
                             .fillMaxHeight()
                     )
                 }
@@ -339,10 +337,66 @@ fun DiagnosticsScreen(
                         onSelectObdMac(mac)
                         showBtDialog = false
                     },
+                    onReconnect = {
+                        onRetryObd()
+                        showBtDialog = false
+                    },
                     onDismiss = { showBtDialog = false }
                 )
             }
+
+            if (showPermissionsDialog) {
+                PermissionsDialog(
+                    onOpenAppPermissions = {
+                        showPermissionsDialog = false
+                        onOpenAppPermissions()
+                    },
+                    onOpenNotificationAccess = {
+                        showPermissionsDialog = false
+                        onOpenNotificationAccess()
+                    },
+                    onOpenWriteSettings = {
+                        showPermissionsDialog = false
+                        onOpenWriteSettings()
+                    },
+                    onDismiss = { showPermissionsDialog = false }
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun BottomActionButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, OemColors.SilverBorder),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = OemColors.Surface),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = OemColors.RoyalGold,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color.White,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -351,6 +405,7 @@ private fun BluetoothObdSelectorDialog(
     pairedDevices: List<BluetoothDeviceItem>,
     selectedMac: String?,
     onSelectMac: (String?) -> Unit,
+    onReconnect: () -> Unit,
     onDismiss: () -> Unit
 ) {
     AlertDialog(
@@ -358,7 +413,7 @@ private fun BluetoothObdSelectorDialog(
         containerColor = OemColors.Surface,
         title = {
             Text(
-                text = "Seleccionar Adaptador OBD2",
+                text = "Adaptador OBD2 Bluetooth",
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp
@@ -390,7 +445,7 @@ private fun BluetoothObdSelectorDialog(
                 if (pairedDevices.isEmpty()) {
                     item {
                         Text(
-                            text = "No hay dispositivos Bluetooth emparejados o falta permiso BT.",
+                            text = "No hay dispositivos Bluetooth emparejados o falta permiso Bluetooth.",
                             color = OemColors.TextSecondary,
                             fontSize = 13.sp,
                             modifier = Modifier.padding(top = 6.dp)
@@ -399,12 +454,110 @@ private fun BluetoothObdSelectorDialog(
                 }
             }
         },
+        dismissButton = {
+            TextButton(onClick = onReconnect) {
+                Text("Reconectar", color = OemColors.Silver, fontWeight = FontWeight.SemiBold)
+            }
+        },
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text("Cerrar", color = OemColors.RoyalGold, fontWeight = FontWeight.Bold)
             }
         }
     )
+}
+
+@Composable
+private fun PermissionsDialog(
+    onOpenAppPermissions: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
+    onOpenWriteSettings: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = OemColors.Surface,
+        title = {
+            Text(
+                text = "Permisos del Sistema",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                PermissionOptionRow(
+                    icon = Icons.Default.LocationOn,
+                    title = "Ubicación y Bluetooth",
+                    subtitle = "GPS en vivo y conexión ELM327",
+                    onClick = onOpenAppPermissions
+                )
+                PermissionOptionRow(
+                    icon = Icons.Default.Notifications,
+                    title = "Acceso a Notificaciones",
+                    subtitle = "Título de canción y llamadas entrantes",
+                    onClick = onOpenNotificationAccess
+                )
+                PermissionOptionRow(
+                    icon = Icons.Default.Brightness6,
+                    title = "Modificar Brillo del Sistema",
+                    subtitle = "Control Día / Noche de pantalla",
+                    onClick = onOpenWriteSettings
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cerrar", color = OemColors.RoyalGold, fontWeight = FontWeight.Bold)
+            }
+        }
+    )
+}
+
+@Composable
+private fun PermissionOptionRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = OemColors.Background,
+        border = BorderStroke(1.dp, OemColors.SilverBorder)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = OemColors.RoyalGold,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = subtitle,
+                    color = OemColors.TextSecondary,
+                    fontSize = 12.sp
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -454,40 +607,6 @@ private fun BluetoothDeviceRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsShortcutButton(
-    icon: ImageVector,
-    label: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedButton(
-        onClick = onClick,
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, OemColors.SilverBorder),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = OemColors.Surface),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = OemColors.RoyalGold,
-            modifier = Modifier.size(16.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = OemColors.Silver,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }
 
@@ -612,16 +731,18 @@ private fun CompactDiagnosticCard(
                     softWrap = false,
                     modifier = Modifier.alignByBaseline()
                 )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = unit,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = OemColors.Silver,
-                    maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier.alignByBaseline()
-                )
+                if (unit.isNotEmpty()) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = unit,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = OemColors.Silver,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                }
             }
         }
     }
@@ -642,6 +763,19 @@ fun DiagnosticsScreenPreview() {
             intakeTempC = 29,
             engineLoadPercent = 24,
             dtcCodes = emptyList()
+        ),
+        onBack = {}
+    )
+}
+
+@Preview(widthDp = 1280, heightDp = 720, showBackground = true)
+@Composable
+fun DiagnosticsDisconnectedPreview() {
+    DiagnosticsScreen(
+        obdData = ObdData(
+            isConnected = false,
+            isSimulated = false,
+            connectionStatus = "Sin adaptador OBD2"
         ),
         onBack = {}
     )
