@@ -1,7 +1,11 @@
 package com.sail.carlauncher.ui.dashboard
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,14 +19,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.Brightness7
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.PhoneAndroid
+import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Splitscreen
 import androidx.compose.material.icons.filled.Thermostat
@@ -39,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -51,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sail.carlauncher.calls.IncomingCallState
 import com.sail.carlauncher.data.location.TelemetryState
 import com.sail.carlauncher.data.obd.ObdData
 import com.sail.carlauncher.ui.theme.CarTheme
@@ -64,15 +75,20 @@ import java.util.Locale
 fun DashboardScreen(
     telemetry: TelemetryState,
     obdData: ObdData,
+    callState: IncomingCallState = IncomingCallState(),
     onOpenWaze: () -> Unit,
     onOpenMaps: () -> Unit = {},
     onOpenYouTube: () -> Unit,
     onEnableSplitScreen: () -> Unit,
-    onToggleBrightness: (Boolean) -> Unit = {}
+    onToggleBrightness: (Boolean) -> Unit = {},
+    onAnswerOnCar: () -> Unit = {},
+    onAnswerOnPhone: () -> Unit = {},
+    onRejectCall: () -> Unit = {},
+    onSimulateCall: () -> Unit = {}
 ) {
     val isInPreview = LocalInspectionMode.current
     var isDayBrightness by remember { mutableStateOf(true) }
-    var clockText by remember { mutableStateOf("23:50") }
+    var clockText by remember { mutableStateOf("23:55") }
     var dateText by remember { mutableStateOf("Lun, 30 Nov") }
 
     if (!isInPreview) {
@@ -93,175 +109,346 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxSize(),
             color = OemColors.Background
         ) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(18.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .weight(0.42f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                AnimatedVisibility(
+                    visible = callState.isIncoming,
+                    enter = expandVertically(),
+                    exit = shrinkVertically()
                 ) {
-                    OemCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
+                    IncomingCallCockpitBanner(
+                        callState = callState,
+                        onAnswerOnCar = onAnswerOnCar,
+                        onAnswerOnPhone = onAnswerOnPhone,
+                        onRejectCall = onRejectCall
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .weight(0.42f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        OemCard(modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = clockText,
+                                    fontSize = 44.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text(
+                                        text = dateText,
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = OemColors.Silver
+                                    )
+                                    Text(
+                                        text = "CHEVROLET SAIL",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 1.2.sp,
+                                        color = OemColors.RoyalGold
+                                    )
+                                }
+                            }
+                        }
+
+                        OemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .weight(1f),
+                            borderColor = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else OemColors.SilverBorder
                         ) {
-                            Text(
-                                text = clockText,
-                                fontSize = 44.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
+                            OemSpeedometer(
+                                speedKmh = telemetry.speedKmh,
+                                bearingDeg = telemetry.bearingDeg,
+                                altitudeMeters = telemetry.altitudeMeters,
+                                isLimitExceeded = telemetry.isSpeedLimitExceeded,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(16.dp)
                             )
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text(
-                                    text = dateText,
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = OemColors.Silver
-                                )
-                                Text(
-                                    text = "CHEVROLET SAIL",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 1.2.sp,
-                                    color = OemColors.RoyalGold
-                                )
-                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OemTelemetryTile(
+                                icon = Icons.Default.BatteryChargingFull,
+                                label = "BATERÍA",
+                                value = "${obdData.batteryVoltage}V",
+                                valueColor = OemColors.RoyalGold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OemTelemetryTile(
+                                icon = Icons.Default.Thermostat,
+                                label = "REFRIGERANTE",
+                                value = "${obdData.coolantTempC}°C",
+                                valueColor = if (obdData.coolantTempC > 102) OemColors.AlertRed else OemColors.OkGreen,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OemTelemetryTile(
+                                icon = Icons.Default.DirectionsCar,
+                                label = "MOTOR",
+                                value = if (!obdData.isConnected) "OFF" else if (obdData.dtcCodes.isEmpty()) "OK" else "${obdData.dtcCodes.size} DTC",
+                                valueColor = if (!obdData.isConnected) OemColors.TextSecondary else if (obdData.dtcCodes.isEmpty()) OemColors.OkGreen else OemColors.RoyalGold,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
 
-                    OemCard(
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        borderColor = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else OemColors.SilverBorder
+                            .weight(0.58f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        OemSpeedometer(
-                            speedKmh = telemetry.speedKmh,
+                        OfflineVectorMap(
+                            latitude = telemetry.latitude,
+                            longitude = telemetry.longitude,
                             bearingDeg = telemetry.bearingDeg,
-                            altitudeMeters = telemetry.altitudeMeters,
-                            isLimitExceeded = telemetry.isSpeedLimitExceeded,
+                            speedKmh = telemetry.speedKmh,
                             modifier = Modifier
-                                .fillMaxSize()
-                                .padding(16.dp)
+                                .fillMaxWidth()
+                                .weight(0.60f)
                         )
-                    }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OemTelemetryTile(
-                            icon = Icons.Default.BatteryChargingFull,
-                            label = "BATERÍA",
-                            value = "${obdData.batteryVoltage}V",
-                            valueColor = OemColors.RoyalGold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OemTelemetryTile(
-                            icon = Icons.Default.Thermostat,
-                            label = "REFRIGERANTE",
-                            value = "${obdData.coolantTempC}°C",
-                            valueColor = if (obdData.coolantTempC > 102) OemColors.AlertRed else OemColors.OkGreen,
-                            modifier = Modifier.weight(1f)
-                        )
-                        OemTelemetryTile(
-                            icon = Icons.Default.DirectionsCar,
-                            label = "MOTOR",
-                            value = if (!obdData.isConnected) "OFF" else if (obdData.dtcCodes.isEmpty()) "OK" else "${obdData.dtcCodes.size} DTC",
-                            valueColor = if (!obdData.isConnected) OemColors.TextSecondary else if (obdData.dtcCodes.isEmpty()) OemColors.OkGreen else OemColors.RoyalGold,
-                            modifier = Modifier.weight(1f)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(0.24f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OemShortcutButton(
+                                label = "Waze",
+                                icon = Icons.Default.Navigation,
+                                containerColor = OemColors.RoyalBlue,
+                                iconTint = Color.White,
+                                onClick = onOpenWaze,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                            OemShortcutButton(
+                                label = "Google Maps",
+                                icon = Icons.Default.Map,
+                                containerColor = OemColors.Surface,
+                                iconTint = OemColors.RoyalGold,
+                                onClick = onOpenMaps,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                            OemShortcutButton(
+                                label = "YouTube",
+                                icon = Icons.Default.PlayCircle,
+                                containerColor = OemColors.Surface,
+                                iconTint = OemColors.AlertRed,
+                                onClick = onOpenYouTube,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(0.16f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            OemBottomBarButton(
+                                label = "Dividida (Waze + YT)",
+                                icon = Icons.Default.Splitscreen,
+                                onClick = onEnableSplitScreen,
+                                modifier = Modifier
+                                    .weight(1.25f)
+                                    .fillMaxHeight()
+                            )
+                            OemBottomBarButton(
+                                label = if (isDayBrightness) "Brillo Día" else "Brillo Noche",
+                                icon = if (isDayBrightness) Icons.Default.Brightness7 else Icons.Default.Brightness4,
+                                onClick = {
+                                    isDayBrightness = !isDayBrightness
+                                    onToggleBrightness(isDayBrightness)
+                                },
+                                modifier = Modifier
+                                    .weight(0.9f)
+                                    .fillMaxHeight()
+                            )
+                            OemBottomBarButton(
+                                label = "Simular Llamada",
+                                icon = Icons.Default.PhoneInTalk,
+                                onClick = onSimulateCall,
+                                modifier = Modifier
+                                    .weight(0.95f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IncomingCallCockpitBanner(
+    callState: IncomingCallState,
+    onAnswerOnCar: () -> Unit,
+    onAnswerOnPhone: () -> Unit,
+    onRejectCall: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = OemColors.Surface,
+        border = BorderStroke(1.5.dp, OemColors.RoyalGold)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(OemColors.RoyalBlue),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhoneInTalk,
+                        contentDescription = null,
+                        tint = OemColors.RoyalGold,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = "LLAMADA ENTRANTE • ${callState.sourceApp.uppercase()}",
+                        color = OemColors.RoyalGold,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp
+                    )
+                    Text(
+                        text = callState.callerName,
+                        color = Color.White,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (callState.callerDetail.isNotBlank()) {
+                        Text(
+                            text = callState.callerDetail,
+                            color = OemColors.Silver,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
+            }
 
-                Column(
-                    modifier = Modifier
-                        .weight(0.58f)
-                        .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Button(
+                    onClick = onAnswerOnCar,
+                    modifier = Modifier.height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
+                    border = BorderStroke(1.dp, OemColors.OkGreen),
+                    contentPadding = PaddingValues(horizontal = 18.dp)
                 ) {
-                    OfflineVectorMap(
-                        latitude = telemetry.latitude,
-                        longitude = telemetry.longitude,
-                        bearingDeg = telemetry.bearingDeg,
-                        speedKmh = telemetry.speedKmh,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(0.60f)
+                    Icon(
+                        imageVector = Icons.Default.Call,
+                        contentDescription = null,
+                        tint = OemColors.OkGreen,
+                        modifier = Modifier.size(24.dp)
                     )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Auto (Manos Libres)",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(0.24f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OemShortcutButton(
-                            label = "Waze",
-                            icon = Icons.Default.Navigation,
-                            containerColor = OemColors.RoyalBlue,
-                            iconTint = Color.White,
-                            onClick = onOpenWaze,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                        OemShortcutButton(
-                            label = "Google Maps",
-                            icon = Icons.Default.Map,
-                            containerColor = OemColors.Surface,
-                            iconTint = OemColors.RoyalGold,
-                            onClick = onOpenMaps,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                        OemShortcutButton(
-                            label = "YouTube",
-                            icon = Icons.Default.PlayCircle,
-                            containerColor = OemColors.Surface,
-                            iconTint = OemColors.AlertRed,
-                            onClick = onOpenYouTube,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
+                Button(
+                    onClick = onAnswerOnPhone,
+                    modifier = Modifier.height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
+                    border = BorderStroke(1.dp, OemColors.Silver),
+                    contentPadding = PaddingValues(horizontal = 18.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.PhoneAndroid,
+                        contentDescription = null,
+                        tint = OemColors.Silver,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Teléfono",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White
+                    )
+                }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(0.16f),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        OemBottomBarButton(
-                            label = "Pantalla Dividida (Waze + YouTube)",
-                            icon = Icons.Default.Splitscreen,
-                            onClick = onEnableSplitScreen,
-                            modifier = Modifier
-                                .weight(1.4f)
-                                .fillMaxHeight()
-                        )
-                        OemBottomBarButton(
-                            label = if (isDayBrightness) "Brillo Día" else "Brillo Noche",
-                            icon = if (isDayBrightness) Icons.Default.Brightness7 else Icons.Default.Brightness4,
-                            onClick = {
-                                isDayBrightness = !isDayBrightness
-                                onToggleBrightness(isDayBrightness)
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
+                Button(
+                    onClick = onRejectCall,
+                    modifier = Modifier.height(58.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OemColors.AlertRed),
+                    contentPadding = PaddingValues(horizontal = 18.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.CallEnd,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "Colgar",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
                 }
             }
         }
@@ -456,18 +643,18 @@ private fun OemBottomBarButton(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, OemColors.SilverBorder),
         colors = ButtonDefaults.buttonColors(containerColor = OemColors.Surface),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = OemColors.RoyalGold,
-            modifier = Modifier.size(22.dp)
+            modifier = Modifier.size(20.dp)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = label,
-            fontSize = 14.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             color = OemColors.Silver,
             maxLines = 1,
@@ -493,6 +680,39 @@ fun DashboardScreenPreview() {
             batteryVoltage = 14.1f,
             coolantTempC = 89,
             dtcCodes = emptyList()
+        ),
+        onOpenWaze = {},
+        onOpenMaps = {},
+        onOpenYouTube = {},
+        onEnableSplitScreen = {},
+        onToggleBrightness = {}
+    )
+}
+
+@Preview(widthDp = 1280, heightDp = 720, showBackground = true)
+@Composable
+fun IncomingCallPreview() {
+    DashboardScreen(
+        telemetry = TelemetryState(
+            speedKmh = 72,
+            bearingDeg = 180f,
+            altitudeMeters = 570.0,
+            latitude = -33.4489,
+            longitude = -70.6693,
+            isSpeedLimitExceeded = false
+        ),
+        obdData = ObdData(
+            isConnected = true,
+            batteryVoltage = 14.2f,
+            coolantTempC = 90,
+            dtcCodes = emptyList()
+        ),
+        callState = IncomingCallState(
+            isIncoming = true,
+            callerName = "Artoria Pendragon",
+            callerDetail = "+56 9 8421 0912",
+            sourceApp = "WhatsApp / HFP",
+            isSimulated = true
         ),
         onOpenWaze = {},
         onOpenMaps = {},

@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import com.sail.carlauncher.calls.CallStateManager
 import com.sail.carlauncher.data.location.TelemetryState
 import com.sail.carlauncher.data.obd.ObdData
 import com.sail.carlauncher.service.CarCoreService
@@ -53,17 +54,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             val telemetry by (coreService?.telemetry ?: fallbackTelemetry).collectAsState()
             val obd by (coreService?.obdData ?: fallbackObd).collectAsState()
+            val callState by CallStateManager.callState.collectAsState()
 
             DashboardScreen(
                 telemetry = telemetry,
                 obdData = obd,
+                callState = callState,
                 onOpenWaze = { launchPackage("com.waze") },
                 onOpenMaps = { launchPackage("com.google.android.apps.maps") },
                 onOpenYouTube = { launchPackage("com.google.android.youtube") },
                 onEnableSplitScreen = { enableSplitScreen() },
                 onToggleBrightness = { isDay ->
                     coreService?.applyDayNightBrightness(isDay)
-                }
+                },
+                onAnswerOnCar = { CallStateManager.answerOnCar(this) },
+                onAnswerOnPhone = { CallStateManager.answerOnPhone(this) },
+                onRejectCall = { CallStateManager.rejectCall(this) },
+                onSimulateCall = { CallStateManager.simulateIncomingCall() }
             )
         }
     }
