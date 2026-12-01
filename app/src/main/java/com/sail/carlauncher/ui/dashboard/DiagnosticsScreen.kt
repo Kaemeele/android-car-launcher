@@ -499,12 +499,6 @@ private fun PermissionsDialog(
                     subtitle = "Título de canción y llamadas entrantes",
                     onClick = onOpenNotificationAccess
                 )
-                PermissionOptionRow(
-                    icon = Icons.Default.Brightness6,
-                    title = "Modificar Brillo del Sistema",
-                    subtitle = "Control Día / Noche de pantalla",
-                    onClick = onOpenWriteSettings
-                )
             }
         },
         confirmButton = {

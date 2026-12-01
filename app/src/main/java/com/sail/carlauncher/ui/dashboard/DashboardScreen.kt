@@ -230,18 +230,18 @@ fun DashboardScreen(
                         modifier = Modifier
                             .weight(0.30f)
                             .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.28f)
+                                .weight(0.29f)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.SpaceEvenly
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -251,10 +251,9 @@ fun DashboardScreen(
                                     Column {
                                         Text(
                                             text = clockText,
-                                            fontSize = 32.sp,
+                                            fontSize = 28.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
-                                            lineHeight = 34.sp,
                                             maxLines = 1,
                                             softWrap = false
                                         )
@@ -277,7 +276,7 @@ fun DashboardScreen(
                                                 isDayBrightness = !isDayBrightness
                                                 onToggleBrightness(isDayBrightness)
                                             },
-                                            modifier = Modifier.size(44.dp),
+                                            modifier = Modifier.size(42.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
                                             border = BorderStroke(1.dp, OemColors.SilverBorder),
@@ -293,7 +292,7 @@ fun DashboardScreen(
 
                                         Button(
                                             onClick = { showDiagnostics = true },
-                                            modifier = Modifier.height(44.dp),
+                                            modifier = Modifier.height(42.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
                                             border = BorderStroke(1.dp, OemColors.RoyalGold),
@@ -323,7 +322,9 @@ fun DashboardScreen(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.8.sp,
-                                    color = OemColors.RoyalGold
+                                    color = OemColors.RoyalGold,
+                                    maxLines = 1,
+                                    softWrap = false
                                 )
                             }
                         }
@@ -331,25 +332,26 @@ fun DashboardScreen(
                         OemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.32f)
+                                .weight(0.31f)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.SpaceBetween
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.SpaceEvenly
                             ) {
                                 Text(
                                     text = "MULTIMEDIA",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.2.sp,
-                                    color = OemColors.RoyalGold
+                                    color = OemColors.RoyalGold,
+                                    maxLines = 1
                                 )
 
                                 Text(
                                     text = mediaTitle,
-                                    fontSize = 17.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White,
                                     maxLines = 1,
@@ -358,15 +360,15 @@ fun DashboardScreen(
 
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     FilledIconButton(
                                         onClick = onMediaPrevious,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(58.dp),
-                                        shape = RoundedCornerShape(14.dp),
+                                            .height(48.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         colors = IconButtonDefaults.filledIconButtonColors(
                                             containerColor = OemColors.SurfaceElevated
                                         )
@@ -375,7 +377,7 @@ fun DashboardScreen(
                                             imageVector = Icons.Default.SkipPrevious,
                                             contentDescription = null,
                                             tint = OemColors.Silver,
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(28.dp)
                                         )
                                     }
 
@@ -383,8 +385,8 @@ fun DashboardScreen(
                                         onClick = onMediaPlayPause,
                                         modifier = Modifier
                                             .weight(1.2f)
-                                            .height(58.dp),
-                                        shape = RoundedCornerShape(14.dp),
+                                            .height(48.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         colors = IconButtonDefaults.filledIconButtonColors(
                                             containerColor = OemColors.RoyalBlue
                                         )
@@ -393,7 +395,7 @@ fun DashboardScreen(
                                             imageVector = if (isMediaPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                             contentDescription = null,
                                             tint = Color.White,
-                                            modifier = Modifier.size(34.dp)
+                                            modifier = Modifier.size(30.dp)
                                         )
                                     }
 
@@ -401,8 +403,8 @@ fun DashboardScreen(
                                         onClick = onMediaNext,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(58.dp),
-                                        shape = RoundedCornerShape(14.dp),
+                                            .height(48.dp),
+                                        shape = RoundedCornerShape(12.dp),
                                         colors = IconButtonDefaults.filledIconButtonColors(
                                             containerColor = OemColors.SurfaceElevated
                                         )
@@ -411,7 +413,7 @@ fun DashboardScreen(
                                             imageVector = Icons.Default.SkipNext,
                                             contentDescription = null,
                                             tint = OemColors.Silver,
-                                            modifier = Modifier.size(32.dp)
+                                            modifier = Modifier.size(28.dp)
                                         )
                                     }
                                 }
