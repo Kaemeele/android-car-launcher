@@ -2,10 +2,13 @@ package com.sail.carlauncher.ui.dashboard
 
 import android.content.ComponentName
 import android.content.Context
-import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
+import android.webkit.WebChromeClient
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -31,6 +34,7 @@ import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -69,6 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.sail.carlauncher.calls.CallNotificationListener
 import com.sail.carlauncher.calls.IncomingCallState
 import com.sail.carlauncher.data.location.TelemetryState
@@ -85,9 +90,10 @@ fun DashboardScreen(
     telemetry: TelemetryState,
     obdData: ObdData,
     callState: IncomingCallState = IncomingCallState(),
+    initialYouTubePanel: Boolean = false,
     onOpenWaze: () -> Unit,
     onOpenMaps: () -> Unit = {},
-    onOpenYouTube: () -> Unit,
+    onOpenYouTube: () -> Unit = {},
     onOpenUsbNetwork: () -> Unit = {},
     onMediaPrevious: () -> Unit = {},
     onMediaPlay: () -> Unit = {},
@@ -100,6 +106,7 @@ fun DashboardScreen(
     onRejectCall: () -> Unit = {}
 ) {
     var showDiagnostics by remember { mutableStateOf(false) }
+    var showYouTubePanel by remember { mutableStateOf(initialYouTubePanel) }
 
     if (showDiagnostics) {
         DiagnosticsScreen(
@@ -203,12 +210,21 @@ fun DashboardScreen(
                             .fillMaxHeight()
                     )
 
-                    Column(
-                        modifier = Modifier
-                            .weight(0.30f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
+                    if (showYouTubePanel) {
+                        YouTubeWebViewPanel(
+                            isInPreview = isInPreview,
+                            onClose = { showYouTubePanel = false },
+                            modifier = Modifier
+                                .weight(0.30f)
+                                .fillMaxHeight()
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.30f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
                         OemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -299,7 +315,7 @@ fun DashboardScreen(
                                         color = OemColors.RoyalGold
                                     )
                                     Button(
-                                        onClick = onOpenYouTube,
+                                        onClick = { showYouTubePanel = true },
                                         modifier = Modifier.height(36.dp),
                                         shape = RoundedCornerShape(10.dp),
                                         colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
@@ -429,7 +445,103 @@ fun DashboardScreen(
                             )
                         }
                     }
+                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun YouTubeWebViewPanel(
+    isInPreview: Boolean,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = OemColors.Surface,
+        border = BorderStroke(1.dp, OemColors.RoyalGold)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(OemColors.SurfaceElevated)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = Icons.Default.PlayCircle,
+                        contentDescription = null,
+                        tint = OemColors.AlertRed,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "YOUTUBE",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.2.sp,
+                        color = OemColors.RoyalGold
+                    )
+                }
+
+                Button(
+                    onClick = onClose,
+                    modifier = Modifier.height(40.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OemColors.AlertRed),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Salir",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
+            }
+
+            if (isInPreview) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(OemColors.Background),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "YouTube WebView (30%)",
+                        color = OemColors.Silver,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+            } else {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { ctx ->
+                        WebView(ctx).apply {
+                            settings.javaScriptEnabled = true
+                            settings.domStorageEnabled = true
+                            settings.mediaPlaybackRequiresUserGesture = false
+                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                            webViewClient = WebViewClient()
+                            webChromeClient = WebChromeClient()
+                            loadUrl("https://m.youtube.com")
+                        }
+                    }
+                )
             }
         }
     }
@@ -674,6 +786,31 @@ fun DashboardScreenPreview() {
             coolantTempC = 89,
             dtcCodes = emptyList()
         ),
+        onOpenWaze = {},
+        onOpenMaps = {},
+        onOpenYouTube = {}
+    )
+}
+
+@Preview(widthDp = 1280, heightDp = 720, showBackground = true)
+@Composable
+fun YouTubePanelPreview() {
+    DashboardScreen(
+        telemetry = TelemetryState(
+            speedKmh = 60,
+            bearingDeg = 90f,
+            altitudeMeters = 570.0,
+            latitude = -33.4489,
+            longitude = -70.6693,
+            isSpeedLimitExceeded = false
+        ),
+        obdData = ObdData(
+            isConnected = true,
+            batteryVoltage = 14.1f,
+            coolantTempC = 89,
+            dtcCodes = emptyList()
+        ),
+        initialYouTubePanel = true,
         onOpenWaze = {},
         onOpenMaps = {},
         onOpenYouTube = {}

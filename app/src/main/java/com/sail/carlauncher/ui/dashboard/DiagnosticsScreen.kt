@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,8 +58,8 @@ fun DiagnosticsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(22.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -68,19 +69,19 @@ fun DiagnosticsScreen(
                     Column {
                         Text(
                             text = "DIAGNÓSTICO DEL VEHÍCULO",
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.4.sp,
                             color = OemColors.RoyalGold
                         )
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(2.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
                                 text = "Telemetría OBD2 • Chevrolet Sail",
-                                fontSize = 26.sp,
+                                fontSize = 24.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -93,7 +94,7 @@ fun DiagnosticsScreen(
                                 )
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
@@ -108,10 +109,10 @@ fun DiagnosticsScreen(
                                                 }
                                             )
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = obdData.connectionStatus,
-                                        fontSize = 13.sp,
+                                        fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = OemColors.Silver
                                     )
@@ -122,22 +123,22 @@ fun DiagnosticsScreen(
 
                     Button(
                         onClick = onBack,
-                        modifier = Modifier.height(58.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.height(52.dp),
+                        shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, OemColors.RoyalGold),
                         colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
-                        contentPadding = PaddingValues(horizontal = 22.dp)
+                        contentPadding = PaddingValues(horizontal = 20.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
-                        Spacer(modifier = Modifier.width(10.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Volver al Tablero",
-                            fontSize = 17.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -147,8 +148,8 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.56f),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        .weight(0.54f),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     DiagnosticDetailCard(
                         icon = Icons.Default.BatteryChargingFull,
@@ -199,8 +200,8 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.44f),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        .weight(0.46f),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CompactDiagnosticCard(
                         icon = Icons.Default.Speed,
@@ -266,8 +267,8 @@ private fun DiagnosticDetailCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.Start
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -275,29 +276,37 @@ private fun DiagnosticDetailCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(26.dp)
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = title,
-                    fontSize = 15.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.sp,
-                    color = OemColors.Silver
+                    letterSpacing = 0.8.sp,
+                    color = OemColors.Silver,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Text(
                 text = value,
-                fontSize = 44.sp,
+                fontSize = 36.sp,
+                lineHeight = 40.sp,
                 fontWeight = FontWeight.Bold,
-                color = accentColor
+                color = accentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
 
             Text(
                 text = subtitle,
-                fontSize = 15.sp,
-                color = OemColors.TextSecondary
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                color = OemColors.TextSecondary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -321,8 +330,8 @@ private fun CompactDiagnosticCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.Start
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -330,33 +339,37 @@ private fun CompactDiagnosticCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = OemColors.RoyalGold,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(20.dp)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = title,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.8.sp,
-                    color = OemColors.TextSecondary
+                    letterSpacing = 0.6.sp,
+                    color = OemColors.TextSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = value,
-                    fontSize = 36.sp,
+                    fontSize = 30.sp,
+                    lineHeight = 34.sp,
                     fontWeight = FontWeight.Bold,
                     color = accentColor,
-                    lineHeight = 38.sp
+                    maxLines = 1
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = unit,
-                    fontSize = 16.sp,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.Medium,
                     color = OemColors.Silver,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 3.dp)
                 )
             }
         }
