@@ -25,6 +25,11 @@ import java.io.OutputStream
 import java.util.UUID
 import kotlin.random.Random
 
+data class BluetoothDeviceItem(
+    val name: String,
+    val address: String
+)
+
 interface ObdSource {
     val obdData: StateFlow<ObdData>
     fun start(scope: CoroutineScope, deviceAddress: String?)
@@ -45,6 +50,21 @@ class Elm327Client(
 
     private var socket: BluetoothSocket? = null
     private var pollingJob: Job? = null
+
+    @SuppressLint("MissingPermission")
+    fun getPairedDevices(): List<BluetoothDeviceItem> {
+        if (!hasBluetoothConnectPermission() || bluetoothAdapter == null) return emptyList()
+        return try {
+            bluetoothAdapter.bondedDevices.orEmpty().map { device ->
+                BluetoothDeviceItem(
+                    name = device.name?.takeIf { it.isNotBlank() } ?: "Dispositivo Bluetooth",
+                    address = device.address
+                )
+            }.sortedBy { it.name }
+        } catch (_: SecurityException) {
+            emptyList()
+        }
+    }
 
     @SuppressLint("MissingPermission")
     fun findPairedObdAddress(): String? {

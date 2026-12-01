@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.sail.carlauncher.data.location.GpsTelemetrySource
 import com.sail.carlauncher.data.location.TelemetryState
+import com.sail.carlauncher.data.obd.BluetoothDeviceItem
 import com.sail.carlauncher.data.obd.Elm327Client
 import com.sail.carlauncher.data.obd.MockObdSource
 import com.sail.carlauncher.data.obd.ObdData
@@ -69,6 +70,9 @@ class CarCoreService : Service() {
     private val _obdData = MutableStateFlow(ObdData())
     val obdData: StateFlow<ObdData> = _obdData.asStateFlow()
 
+    private val _selectedObdMac = MutableStateFlow<String?>(null)
+    val selectedObdMac: StateFlow<String?> = _selectedObdMac.asStateFlow()
+
     private val _speedLimitKmh = MutableStateFlow(100)
     private var obdObserverJob: Job? = null
 
@@ -109,12 +113,29 @@ class CarCoreService : Service() {
         startObdWithFallback()
     }
 
+    fun getPairedBluetoothDevices(): List<BluetoothDeviceItem> {
+        return elm327Client.getPairedDevices()
+    }
+
+    fun selectObdMac(mac: String?) {
+        serviceScope.launch(Dispatchers.IO) {
+            val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().putString(KEY_OBD_MAC, mac).apply()
+            _selectedObdMac.value = mac
+            startObdWithFallback()
+        }
+    }
+
     private fun startObdWithFallback() {
         obdObserverJob?.cancel()
         serviceScope.launch(Dispatchers.IO) {
-            val pairedAddress = elm327Client.findPairedObdAddress()
-            if (pairedAddress != null) {
-                elm327Client.start(serviceScope, pairedAddress)
+            val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val savedMac = prefs.getString(KEY_OBD_MAC, null)
+            _selectedObdMac.value = savedMac
+            val targetAddress = savedMac?.takeIf { it.isNotBlank() }
+                ?: elm327Client.findPairedObdAddress()
+            if (targetAddress != null) {
+                elm327Client.start(serviceScope, targetAddress)
             } else {
                 elm327Client.stop()
             }
@@ -230,5 +251,7 @@ class CarCoreService : Service() {
 
     companion object {
         private const val NOTIFICATION_ID = 1001
+        private const val PREFS_NAME = "sail_car_prefs"
+        private const val KEY_OBD_MAC = "obd_mac_address"
     }
 }

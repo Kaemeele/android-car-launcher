@@ -66,6 +66,11 @@ fun OfflineVectorMap(
     val displayLat = if (latitude != 0.0) latitude else -33.4489
     val displayLon = if (longitude != 0.0) longitude else -70.6693
 
+    val baseLat = -33.4489
+    val baseLon = -70.6693
+    val deltaLatMeters = (displayLat - baseLat) * 111132.0
+    val deltaLonMeters = (displayLon - baseLon) * 92700.0
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
@@ -89,16 +94,23 @@ fun OfflineVectorMap(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val center = Offset(size.width / 2f, size.height / 2f)
+                val step = 72.dp.toPx()
+                val metersPerCell = 150.0
+                val periodX = step * 3f
+                val periodY = step * 2f
+                val rawShiftX = -((deltaLonMeters / metersPerCell) * step).toFloat()
+                val rawShiftY = ((deltaLatMeters / metersPerCell) * step).toFloat()
+                val gpsShiftX = ((rawShiftX % periodX) + periodX) % periodX
+                val gpsShiftY = ((rawShiftY % periodY) + periodY) % periodY
 
                 withTransform({
                     translate(panOffset.x, panOffset.y)
                     scale(zoom, zoom, pivot = center)
                 }) {
-                    val step = 72.dp.toPx()
-                    val cols = 12
-                    val rows = 8
-                    val startX = center.x - (cols / 2f) * step
-                    val startY = center.y - (rows / 2f) * step
+                    val cols = 16
+                    val rows = 12
+                    val startX = center.x - (cols / 2f) * step + gpsShiftX - periodX
+                    val startY = center.y - (rows / 2f) * step + gpsShiftY - periodY
 
                     for (c in 0 until cols) {
                         for (r in 0 until rows) {
@@ -117,14 +129,14 @@ fun OfflineVectorMap(
                     }
 
                     val riverPath = Path().apply {
-                        moveTo(startX - 100f, center.y - step * 1.4f)
+                        moveTo(startX - 100f, startY + step * 3.6f)
                         cubicTo(
-                            center.x - step,
-                            center.y - step * 2.1f,
-                            center.x + step,
-                            center.y - step * 0.6f,
+                            startX + cols * step * 0.35f,
+                            startY + step * 2.9f,
+                            startX + cols * step * 0.65f,
+                            startY + step * 4.4f,
                             startX + cols * step + 100f,
-                            center.y - step * 1.2f
+                            startY + step * 3.8f
                         )
                     }
                     drawPath(

@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.sail.carlauncher.calls.CallStateManager
 import com.sail.carlauncher.data.location.TelemetryState
+import com.sail.carlauncher.data.obd.BluetoothDeviceItem
 import com.sail.carlauncher.data.obd.ObdData
 import com.sail.carlauncher.service.CarCoreService
 import com.sail.carlauncher.ui.dashboard.DashboardScreen
@@ -35,6 +36,8 @@ class MainActivity : ComponentActivity() {
 
     private val fallbackTelemetry = MutableStateFlow(TelemetryState())
     private val fallbackObd = MutableStateFlow(ObdData())
+    private val fallbackMac = MutableStateFlow<String?>(null)
+    private var pairedDevices by mutableStateOf<List<BluetoothDeviceItem>>(emptyList())
 
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -61,11 +64,14 @@ class MainActivity : ComponentActivity() {
         setContent {
             val telemetry by (coreService?.telemetry ?: fallbackTelemetry).collectAsState()
             val obd by (coreService?.obdData ?: fallbackObd).collectAsState()
+            val selectedMac by (coreService?.selectedObdMac ?: fallbackMac).collectAsState()
             val callState by CallStateManager.callState.collectAsState()
 
             DashboardScreen(
                 telemetry = telemetry,
                 obdData = obd,
+                pairedDevices = pairedDevices,
+                selectedObdMac = selectedMac,
                 callState = callState,
                 onOpenWaze = { launchPackage("com.waze", "Waze") },
                 onOpenMaps = { launchPackage("com.google.android.apps.maps", "Google Maps") },
@@ -78,11 +84,20 @@ class MainActivity : ComponentActivity() {
                 onOpenAppPermissions = { openAppPermissionsSettings() },
                 onOpenNotificationAccess = { openNotificationAccessSettings() },
                 onOpenWriteSettings = { openWriteSettingsPermission() },
+                onRefreshPairedDevices = { refreshPairedDevicesAsync() },
+                onSelectObdMac = { mac -> coreService?.selectObdMac(mac) },
                 onRetryObd = { coreService?.refreshObdConnection() },
                 onAnswerOnCar = { CallStateManager.answerOnCar(this) },
                 onAnswerOnPhone = { CallStateManager.answerOnPhone(this) },
                 onRejectCall = { CallStateManager.rejectCall(this) }
             )
+        }
+    }
+
+    private fun refreshPairedDevicesAsync() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val devices = coreService?.getPairedBluetoothDevices().orEmpty()
+            pairedDevices = devices
         }
     }
 

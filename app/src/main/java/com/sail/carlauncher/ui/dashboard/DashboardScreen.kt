@@ -72,6 +72,7 @@ import androidx.compose.ui.unit.sp
 import com.sail.carlauncher.calls.CallNotificationListener
 import com.sail.carlauncher.calls.IncomingCallState
 import com.sail.carlauncher.data.location.TelemetryState
+import com.sail.carlauncher.data.obd.BluetoothDeviceItem
 import com.sail.carlauncher.data.obd.ObdData
 import com.sail.carlauncher.ui.theme.CarTheme
 import com.sail.carlauncher.ui.theme.OemColors
@@ -84,6 +85,8 @@ import java.util.Locale
 fun DashboardScreen(
     telemetry: TelemetryState,
     obdData: ObdData,
+    pairedDevices: List<BluetoothDeviceItem> = emptyList(),
+    selectedObdMac: String? = null,
     callState: IncomingCallState = IncomingCallState(),
     onOpenWaze: () -> Unit,
     onOpenMaps: () -> Unit = {},
@@ -96,6 +99,8 @@ fun DashboardScreen(
     onOpenAppPermissions: () -> Unit = {},
     onOpenNotificationAccess: () -> Unit = {},
     onOpenWriteSettings: () -> Unit = {},
+    onRefreshPairedDevices: () -> Unit = {},
+    onSelectObdMac: (String?) -> Unit = {},
     onRetryObd: () -> Unit = {},
     onAnswerOnCar: () -> Unit = {},
     onAnswerOnPhone: () -> Unit = {},
@@ -106,10 +111,14 @@ fun DashboardScreen(
     if (showDiagnostics) {
         DiagnosticsScreen(
             obdData = obdData,
+            pairedDevices = pairedDevices,
+            selectedObdMac = selectedObdMac,
             onBack = { showDiagnostics = false },
             onOpenAppPermissions = onOpenAppPermissions,
             onOpenNotificationAccess = onOpenNotificationAccess,
             onOpenWriteSettings = onOpenWriteSettings,
+            onRefreshPairedDevices = onRefreshPairedDevices,
+            onSelectObdMac = onSelectObdMac,
             onRetryObd = onRetryObd
         )
         return
