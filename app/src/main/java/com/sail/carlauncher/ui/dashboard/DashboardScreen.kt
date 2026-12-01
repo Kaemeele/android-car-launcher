@@ -1,25 +1,19 @@
 package com.sail.carlauncher.ui.dashboard
 
-import android.annotation.SuppressLint
 import android.content.ComponentName
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.service.notification.NotificationListenerService
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,9 +25,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CutCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.Brightness4
+import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -41,13 +43,17 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Splitscreen
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,36 +63,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sail.carlauncher.data.location.TelemetryState
 import com.sail.carlauncher.data.obd.ObdData
 import com.sail.carlauncher.ui.theme.CarTheme
-import com.sail.carlauncher.ui.theme.SaberColors
+import com.sail.carlauncher.ui.theme.OemColors
 import com.sail.carlauncher.voice.VoiceUiState
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MediaNotificationListener : NotificationListenerService()
 
 data class MediaUiState(
     val title: String = "Sin reproducción",
-    val artist: String = "Toca para abrir Spotify",
-    val isPlaying: Boolean = false
+    val artist: String = "YouTube / Bluetooth Audio",
+    val isPlaying: Boolean = false,
+    val artwork: Bitmap? = null
 )
 
-@SuppressLint("DiscouragedApi")
 @Composable
 fun DashboardScreen(
     telemetry: TelemetryState,
@@ -94,19 +101,23 @@ fun DashboardScreen(
     voiceState: VoiceUiState,
     onVoiceClick: () -> Unit,
     onOpenWaze: () -> Unit,
+    onOpenMaps: () -> Unit = {},
     onOpenYouTube: () -> Unit,
-    onOpenSpotify: () -> Unit,
-    onEnableSplitScreen: () -> Unit
+    onEnableSplitScreen: () -> Unit,
+    onOpenBluetoothPhone: () -> Unit = {},
+    onToggleBrightness: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val isInPreview = LocalInspectionMode.current
+
     var activeController by remember { mutableStateOf<MediaController?>(null) }
+    var isDayBrightness by remember { mutableStateOf(true) }
     var mediaState by remember {
         mutableStateOf(
             if (isInPreview) {
                 MediaUiState(
-                    title = "Excalibur - Fate/Zero OST",
-                    artist = "Yuki Kajiura",
+                    title = "Midnight Drive Mix",
+                    artist = "YouTube Music",
                     isPlaying = true
                 )
             } else {
@@ -115,8 +126,20 @@ fun DashboardScreen(
         )
     }
 
-    val bgDrawableId = remember(context, isInPreview) {
-        if (isInPreview) 0 else context.resources.getIdentifier("saber_bg", "drawable", context.packageName)
+    var clockText by remember { mutableStateOf("23:35") }
+    var dateText by remember { mutableStateOf("Lun, 30 Nov") }
+
+    if (!isInPreview) {
+        LaunchedEffect(Unit) {
+            val timeFormat = SimpleDateFormat("HH:mm", Locale("es", "CL"))
+            val dateFormat = SimpleDateFormat("EEE, dd MMM", Locale("es", "CL"))
+            while (true) {
+                val now = Date()
+                clockText = timeFormat.format(now)
+                dateText = dateFormat.format(now).replaceFirstChar { it.uppercase() }
+                delay(15_000L)
+            }
+        }
     }
 
     DisposableEffect(context, isInPreview) {
@@ -131,10 +154,13 @@ fun DashboardScreen(
             activeController = controller
             val meta = controller?.metadata
             val playback = controller?.playbackState
+            val art = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             mediaState = MediaUiState(
                 title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "Sin reproducción",
-                artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "Toca para abrir Spotify",
-                isPlaying = playback?.state == PlaybackState.STATE_PLAYING
+                artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "YouTube / Bluetooth Audio",
+                isPlaying = playback?.state == PlaybackState.STATE_PLAYING,
+                artwork = art
             )
         }
 
@@ -159,29 +185,10 @@ fun DashboardScreen(
     }
 
     CarTheme {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            SaberColors.MidnightDeep,
-                            SaberColors.MidnightSurface,
-                            SaberColors.MidnightDeep
-                        )
-                    )
-                )
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = OemColors.Background
         ) {
-            if (bgDrawableId != 0) {
-                Image(
-                    painter = painterResource(id = bgDrawableId),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    alpha = 0.24f,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -190,26 +197,51 @@ fun DashboardScreen(
             ) {
                 Column(
                     modifier = Modifier
-                        .weight(0.43f)
+                        .weight(0.42f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    SaberHudCard(
+                    OemCard(
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = clockText,
+                                fontSize = 44.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text(
+                                    text = dateText,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = OemColors.Silver
+                                )
+                                Text(
+                                    text = "CHEVROLET SAIL",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.2.sp,
+                                    color = OemColors.RoyalGold
+                                )
+                            }
+                        }
+                    }
+
+                    OemCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        outerBorderColor = if (telemetry.isSpeedLimitExceeded) {
-                            SaberColors.AlertRed
-                        } else {
-                            SaberColors.MetallicSilver.copy(alpha = 0.75f)
-                        },
-                        innerBorderColor = if (telemetry.isSpeedLimitExceeded) {
-                            SaberColors.RoyalGoldBright
-                        } else {
-                            SaberColors.RoyalGold.copy(alpha = 0.7f)
-                        }
+                        borderColor = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else OemColors.SilverBorder
                     ) {
-                        SaberSpeedometerArc(
+                        OemSpeedometer(
                             speedKmh = telemetry.speedKmh,
                             bearingDeg = telemetry.bearingDeg,
                             altitudeMeters = telemetry.altitudeMeters,
@@ -220,153 +252,157 @@ fun DashboardScreen(
                         )
                     }
 
-                    SaberHudCard(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerSize = 14.dp
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.DirectionsCar,
-                                    contentDescription = null,
-                                    tint = if (obdData.isConnected) SaberColors.RoyalGoldBright else SaberColors.TextSecondary,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Column {
-                                    Text(
-                                        text = if (obdData.isConnected) "OBD2 ACTIVO" else "OBD2 EN ESPERA",
-                                        color = SaberColors.MetallicSilver,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.sp
-                                    )
-                                    Text(
-                                        text = "DTC: ${obdData.dtcCodes.size}",
-                                        color = if (obdData.dtcCodes.isEmpty()) SaberColors.TextSecondary else SaberColors.RoyalGoldBright,
-                                        fontSize = 13.sp
-                                    )
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                                Text(
-                                    text = "${obdData.batteryVoltage}V",
-                                    color = SaberColors.RoyalGoldBright,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = "${obdData.coolantTempC}°C",
-                                    color = if (obdData.coolantTempC > 102) SaberColors.AlertRed else SaberColors.EmeraldOk,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                        }
+                        OemTelemetryTile(
+                            icon = Icons.Default.BatteryChargingFull,
+                            label = "BATERÍA",
+                            value = "${obdData.batteryVoltage}V",
+                            valueColor = OemColors.RoyalGold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OemTelemetryTile(
+                            icon = Icons.Default.Thermostat,
+                            label = "REFRIGERANTE",
+                            value = "${obdData.coolantTempC}°C",
+                            valueColor = if (obdData.coolantTempC > 102) OemColors.AlertRed else OemColors.OkGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OemTelemetryTile(
+                            icon = Icons.Default.DirectionsCar,
+                            label = "MOTOR",
+                            value = if (!obdData.isConnected) "OFF" else if (obdData.dtcCodes.isEmpty()) "OK" else "${obdData.dtcCodes.size} DTC",
+                            valueColor = if (!obdData.isConnected) OemColors.TextSecondary else if (obdData.dtcCodes.isEmpty()) OemColors.OkGreen else OemColors.RoyalGold,
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
 
                 Column(
                     modifier = Modifier
-                        .weight(0.57f)
+                        .weight(0.58f)
                         .fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    SaberHudCard(
+                    OemCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(0.46f)
+                            .weight(0.42f)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(20.dp),
+                                .padding(18.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(92.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(OemColors.SurfaceElevated),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val artwork = mediaState.artwork
+                                if (artwork != null) {
+                                    Image(
+                                        bitmap = artwork.asImageBitmap(),
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.MusicNote,
+                                        contentDescription = null,
+                                        tint = OemColors.RoyalGold,
+                                        modifier = Modifier.size(42.dp)
+                                    )
+                                }
+                            }
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "REPRODUCTOR",
-                                    color = SaberColors.RoyalGold,
+                                    text = "MULTIMEDIA",
+                                    color = OemColors.RoyalGold,
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.5.sp
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.2.sp
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = mediaState.title,
                                     color = Color.White,
-                                    fontSize = 24.sp,
+                                    fontSize = 22.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = mediaState.artist,
-                                    color = SaberColors.MetallicSilver,
-                                    fontSize = 17.sp,
+                                    color = OemColors.TextSecondary,
+                                    fontSize = 16.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            Spacer(modifier = Modifier.width(16.dp))
+
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                SaberMediaButton(
+                                FilledIconButton(
                                     onClick = { activeController?.transportControls?.skipToPrevious() },
-                                    containerColor = SaberColors.MidnightElevated,
-                                    borderColor = SaberColors.MetallicSilver.copy(alpha = 0.6f),
-                                    size = 64.dp
+                                    modifier = Modifier.size(58.dp),
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = OemColors.SurfaceElevated
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.SkipPrevious,
                                         contentDescription = null,
-                                        tint = SaberColors.MetallicSilver,
-                                        modifier = Modifier.size(34.dp)
+                                        tint = OemColors.Silver,
+                                        modifier = Modifier.size(32.dp)
                                     )
                                 }
-                                SaberMediaButton(
+                                FilledIconButton(
                                     onClick = {
                                         val controls = activeController?.transportControls
                                         if (controls == null) {
-                                            onOpenSpotify()
+                                            onOpenYouTube()
                                         } else if (mediaState.isPlaying) {
                                             controls.pause()
                                         } else {
                                             controls.play()
                                         }
                                     },
-                                    containerColor = SaberColors.RoyalBlue,
-                                    borderColor = SaberColors.RoyalGoldBright,
-                                    size = 78.dp
+                                    modifier = Modifier.size(70.dp),
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = OemColors.RoyalBlue
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = if (mediaState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                         contentDescription = null,
                                         tint = Color.White,
-                                        modifier = Modifier.size(42.dp)
+                                        modifier = Modifier.size(38.dp)
                                     )
                                 }
-                                SaberMediaButton(
+                                FilledIconButton(
                                     onClick = { activeController?.transportControls?.skipToNext() },
-                                    containerColor = SaberColors.MidnightElevated,
-                                    borderColor = SaberColors.MetallicSilver.copy(alpha = 0.6f),
-                                    size = 64.dp
+                                    modifier = Modifier.size(58.dp),
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = OemColors.SurfaceElevated
+                                    )
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.SkipNext,
                                         contentDescription = null,
-                                        tint = SaberColors.MetallicSilver,
-                                        modifier = Modifier.size(34.dp)
+                                        tint = OemColors.Silver,
+                                        modifier = Modifier.size(32.dp)
                                     )
                                 }
                             }
@@ -376,107 +412,80 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(0.54f),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .weight(0.38f),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Column(
+                        OemShortcutButton(
+                            label = "Waze",
+                            icon = Icons.Default.Navigation,
+                            containerColor = OemColors.RoyalBlue,
+                            iconTint = Color.White,
+                            onClick = onOpenWaze,
                             modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Button(
-                                    onClick = onOpenWaze,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                    shape = CutCornerShape(16.dp),
-                                    border = BorderStroke(1.5.dp, SaberColors.RoyalGold),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = SaberColors.RoyalBlue
-                                    )
-                                ) {
-                                    Icon(
-                                        Icons.Default.Navigation,
-                                        contentDescription = null,
-                                        tint = SaberColors.RoyalGoldBright,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        "WAZE",
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 1.sp
-                                    )
-                                }
-                                Button(
-                                    onClick = onOpenYouTube,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .fillMaxHeight(),
-                                    shape = CutCornerShape(16.dp),
-                                    border = BorderStroke(1.5.dp, SaberColors.MetallicSilver.copy(alpha = 0.7f)),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = SaberColors.CrimsonYouTube
-                                    )
-                                ) {
-                                    Icon(
-                                        Icons.Default.PlayCircle,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        "YOUTUBE",
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 1.sp
-                                    )
-                                }
-                            }
-                            Button(
-                                onClick = onEnableSplitScreen,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(0.85f),
-                                shape = CutCornerShape(14.dp),
-                                border = BorderStroke(1.2.dp, SaberColors.MetallicSilver.copy(alpha = 0.65f)),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = SaberColors.MidnightElevated
-                                )
-                            ) {
-                                Icon(
-                                    Icons.Default.Splitscreen,
-                                    contentDescription = null,
-                                    tint = SaberColors.RoyalGoldBright,
-                                    modifier = Modifier.size(26.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Text(
-                                    "WAZE + MEDIA (SPLIT SCREEN)",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = SaberColors.MetallicSilver
-                                )
-                            }
-                        }
-
-                        SaberVoiceButton(
+                                .fillMaxHeight()
+                        )
+                        OemShortcutButton(
+                            label = "Maps",
+                            icon = Icons.Default.Map,
+                            containerColor = OemColors.Surface,
+                            iconTint = OemColors.RoyalGold,
+                            onClick = onOpenMaps,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        OemShortcutButton(
+                            label = "YouTube",
+                            icon = Icons.Default.PlayCircle,
+                            containerColor = OemColors.Surface,
+                            iconTint = OemColors.AlertRed,
+                            onClick = onOpenYouTube,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        OemVoiceButton(
                             voiceState = voiceState,
                             onClick = onVoiceClick,
                             modifier = Modifier
+                                .weight(1.1f)
                                 .fillMaxHeight()
-                                .width(168.dp)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(0.20f),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OemBottomBarButton(
+                            label = "Dividida (Waze + YT)",
+                            icon = Icons.Default.Splitscreen,
+                            onClick = onEnableSplitScreen,
+                            modifier = Modifier
+                                .weight(1.3f)
+                                .fillMaxHeight()
+                        )
+                        OemBottomBarButton(
+                            label = "Teléfono / BT",
+                            icon = Icons.Default.Bluetooth,
+                            onClick = onOpenBluetoothPhone,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+                        OemBottomBarButton(
+                            label = if (isDayBrightness) "Brillo Día" else "Brillo Noche",
+                            icon = if (isDayBrightness) Icons.Default.Brightness7 else Icons.Default.Brightness4,
+                            onClick = {
+                                isDayBrightness = !isDayBrightness
+                                onToggleBrightness(isDayBrightness)
+                            },
+                            modifier = Modifier
+                                .weight(0.9f)
+                                .fillMaxHeight()
                         )
                     }
                 }
@@ -486,60 +495,65 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun SaberHudCard(
+private fun OemCard(
     modifier: Modifier = Modifier,
-    cornerSize: Dp = 18.dp,
-    outerBorderColor: Color = SaberColors.MetallicSilver.copy(alpha = 0.65f),
-    innerBorderColor: Color = SaberColors.RoyalGold.copy(alpha = 0.65f),
-    content: @Composable BoxScope.() -> Unit
+    borderColor: Color = OemColors.SilverBorder,
+    content: @Composable () -> Unit
 ) {
-    val shape = CutCornerShape(cornerSize)
     Surface(
-        modifier = modifier.clip(shape),
-        shape = shape,
-        color = SaberColors.MidnightSurface.copy(alpha = 0.88f),
-        border = BorderStroke(1.5.dp, outerBorderColor)
-    ) {
-        Box(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = OemColors.Surface,
+        border = BorderStroke(1.dp, borderColor),
+        content = content
+    )
+}
+
+@Composable
+private fun OemTelemetryTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier
+) {
+    OemCard(modifier = modifier) {
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(4.dp)
-                .clip(CutCornerShape((cornerSize - 3.dp).coerceAtLeast(6.dp)))
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Surface(
-                modifier = Modifier.fillMaxSize(),
-                shape = CutCornerShape((cornerSize - 3.dp).coerceAtLeast(6.dp)),
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, innerBorderColor)
-            ) {
-                Box(modifier = Modifier.fillMaxSize(), content = content)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = OemColors.Silver,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OemColors.TextSecondary,
+                    maxLines = 1
+                )
             }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = value,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = valueColor,
+                maxLines = 1
+            )
         }
     }
 }
 
 @Composable
-private fun SaberMediaButton(
-    onClick: () -> Unit,
-    containerColor: Color,
-    borderColor: Color,
-    size: Dp,
-    content: @Composable () -> Unit
-) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.size(size),
-        shape = CutCornerShape(14.dp),
-        border = BorderStroke(1.5.dp, borderColor),
-        colors = ButtonDefaults.buttonColors(containerColor = containerColor),
-        contentPadding = PaddingValues(0.dp)
-    ) {
-        content()
-    }
-}
-
-@Composable
-private fun SaberSpeedometerArc(
+private fun OemSpeedometer(
     speedKmh: Int,
     bearingDeg: Float,
     altitudeMeters: Double,
@@ -551,17 +565,16 @@ private fun SaberSpeedometerArc(
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 18.dp.toPx()
-            val glowStrokeWidth = 28.dp.toPx()
-            val diameter = size.minDimension - glowStrokeWidth
+            val strokeWidth = 14.dp.toPx()
+            val diameter = size.minDimension - strokeWidth
             val topLeft = Offset(
                 x = (size.width - diameter) / 2f,
-                y = (size.height - diameter) / 2f + 12.dp.toPx()
+                y = (size.height - diameter) / 2f + 10.dp.toPx()
             )
             val arcSize = Size(diameter, diameter)
 
             drawArc(
-                color = SaberColors.MidnightElevated,
+                color = OemColors.SurfaceElevated,
                 startAngle = 150f,
                 sweepAngle = 240f,
                 useCenter = false,
@@ -571,32 +584,8 @@ private fun SaberSpeedometerArc(
             )
 
             if (progress > 0f) {
-                val activeBrush = if (isLimitExceeded) {
-                    Brush.sweepGradient(
-                        colors = listOf(SaberColors.RoyalGoldBright, SaberColors.AlertRed, SaberColors.AlertRed)
-                    )
-                } else {
-                    Brush.sweepGradient(
-                        colors = listOf(SaberColors.RoyalBlueBright, SaberColors.RoyalGold, SaberColors.RoyalGoldBright)
-                    )
-                }
-
                 drawArc(
-                    color = if (isLimitExceeded) {
-                        SaberColors.AlertRed.copy(alpha = 0.25f)
-                    } else {
-                        SaberColors.RoyalBlueBright.copy(alpha = 0.28f)
-                    },
-                    startAngle = 150f,
-                    sweepAngle = 240f * progress,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = glowStrokeWidth, cap = StrokeCap.Round)
-                )
-
-                drawArc(
-                    brush = activeBrush,
+                    color = if (isLimitExceeded) OemColors.AlertRed else OemColors.RoyalBlue,
                     startAngle = 150f,
                     sweepAngle = 240f * progress,
                     useCenter = false,
@@ -613,31 +602,28 @@ private fun SaberSpeedometerArc(
         ) {
             Text(
                 text = "$speedKmh",
-                fontSize = 86.sp,
-                fontWeight = FontWeight.Black,
-                color = if (isLimitExceeded) SaberColors.AlertRed else Color.White,
-                lineHeight = 86.sp
+                fontSize = 84.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isLimitExceeded) OemColors.AlertRed else Color.White,
+                lineHeight = 84.sp
             )
             Text(
-                text = "KM/H",
+                text = "km/h",
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp,
-                color = SaberColors.RoyalGold
+                fontWeight = FontWeight.Medium,
+                color = OemColors.RoyalGold
             )
-            Spacer(modifier = Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
                 Text(
-                    text = "RUMBO ${bearingDeg.toInt()}°",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SaberColors.MetallicSilver
+                    text = "Rumbo ${bearingDeg.toInt()}°",
+                    fontSize = 14.sp,
+                    color = OemColors.Silver
                 )
                 Text(
-                    text = "ALT ${altitudeMeters.toInt()} M",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = SaberColors.MetallicSilver
+                    text = "Alt ${altitudeMeters.toInt()} m",
+                    fontSize = 14.sp,
+                    color = OemColors.Silver
                 )
             }
         }
@@ -645,7 +631,46 @@ private fun SaberSpeedometerArc(
 }
 
 @Composable
-private fun SaberVoiceButton(
+private fun OemShortcutButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    containerColor: Color,
+    iconTint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, OemColors.SilverBorder),
+        colors = ButtonDefaults.buttonColors(containerColor = containerColor),
+        contentPadding = PaddingValues(12.dp)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(34.dp)
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = label,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun OemVoiceButton(
     voiceState: VoiceUiState,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -653,37 +678,18 @@ private fun SaberVoiceButton(
     val isListening = voiceState is VoiceUiState.Listening
     val isSpeaking = voiceState is VoiceUiState.Speaking
 
-    val infiniteTransition = rememberInfiniteTransition(label = "saberGlow")
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.9f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "saberGlowAlpha"
-    )
-
-    val borderColor = when {
-        isListening -> SaberColors.RoyalGoldBright
-        isSpeaking -> SaberColors.EmeraldOk
-        else -> SaberColors.RoyalGold
-    }
-
     val containerColor = when {
-        isListening -> SaberColors.RoyalBlueBright
-        isSpeaking -> SaberColors.MidnightElevated
-        else -> SaberColors.MidnightSurface
+        isListening -> OemColors.RoyalBlue
+        isSpeaking -> OemColors.SurfaceElevated
+        else -> OemColors.Surface
     }
+    val borderColor = if (isListening) OemColors.RoyalGold else OemColors.SilverBorder
 
     Button(
         onClick = onClick,
         modifier = modifier,
-        shape = CutCornerShape(22.dp),
-        border = BorderStroke(
-            width = if (isListening) 2.5.dp else 1.8.dp,
-            color = borderColor.copy(alpha = if (isListening) glowAlpha else 0.9f)
-        ),
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(if (isListening) 1.5.dp else 1.dp, borderColor),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor),
         contentPadding = PaddingValues(12.dp)
     ) {
@@ -692,70 +698,65 @@ private fun SaberVoiceButton(
             verticalArrangement = Arrangement.Center
         ) {
             Box(
-                modifier = Modifier.size(74.dp),
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(if (isListening) OemColors.RoyalGold else OemColors.RoyalBlue),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    if (isListening) {
-                        drawCircle(
-                            color = SaberColors.RoyalGoldBright.copy(alpha = glowAlpha * 0.35f),
-                            radius = size.minDimension * 0.5f
-                        )
-                    }
-                    val cx = size.width / 2f
-                    val cy = size.height / 2f
-                    val swordPath = Path().apply {
-                        moveTo(cx, cy - size.height * 0.42f)
-                        lineTo(cx + size.width * 0.08f, cy + size.height * 0.14f)
-                        lineTo(cx + size.width * 0.24f, cy + size.height * 0.14f)
-                        lineTo(cx + size.width * 0.24f, cy + size.height * 0.22f)
-                        lineTo(cx + size.width * 0.06f, cy + size.height * 0.22f)
-                        lineTo(cx + size.width * 0.05f, cy + size.height * 0.42f)
-                        lineTo(cx - size.width * 0.05f, cy + size.height * 0.42f)
-                        lineTo(cx - size.width * 0.06f, cy + size.height * 0.22f)
-                        lineTo(cx - size.width * 0.24f, cy + size.height * 0.22f)
-                        lineTo(cx - size.width * 0.24f, cy + size.height * 0.14f)
-                        lineTo(cx - size.width * 0.08f, cy + size.height * 0.14f)
-                        close()
-                    }
-                    drawPath(
-                        path = swordPath,
-                        color = if (isListening) SaberColors.RoyalGoldBright else SaberColors.MetallicSilver
-                    )
-                    drawPath(
-                        path = swordPath,
-                        color = SaberColors.RoyalGold,
-                        style = Stroke(width = 2.dp.toPx())
-                    )
-                    val leftWing = Path().apply {
-                        moveTo(cx - size.width * 0.12f, cy - size.height * 0.08f)
-                        lineTo(cx - size.width * 0.42f, cy - size.height * 0.24f)
-                        lineTo(cx - size.width * 0.28f, cy + size.height * 0.06f)
-                        close()
-                    }
-                    val rightWing = Path().apply {
-                        moveTo(cx + size.width * 0.12f, cy - size.height * 0.08f)
-                        lineTo(cx + size.width * 0.42f, cy - size.height * 0.24f)
-                        lineTo(cx + size.width * 0.28f, cy + size.height * 0.06f)
-                        close()
-                    }
-                    drawPath(path = leftWing, color = SaberColors.RoyalGold)
-                    drawPath(path = rightWing, color = SaberColors.RoyalGold)
-                }
+                Icon(
+                    imageVector = Icons.Default.Mic,
+                    contentDescription = null,
+                    tint = if (isListening) OemColors.Background else Color.White,
+                    modifier = Modifier.size(26.dp)
+                )
             }
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = when {
-                    isListening -> "ESCUCHANDO"
-                    isSpeaking -> "RESPONDIENDO"
-                    else -> "SABER VOZ"
+                    isListening -> "Escuchando"
+                    isSpeaking -> "Hablando"
+                    else -> "Asistente"
                 },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.2.sp,
-                color = if (isListening) SaberColors.RoyalGoldBright else SaberColors.MetallicSilver
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isListening) OemColors.RoyalGold else Color.White,
+                maxLines = 1
             )
         }
+    }
+}
+
+@Composable
+private fun OemBottomBarButton(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, OemColors.SilverBorder),
+        colors = ButtonDefaults.buttonColors(containerColor = OemColors.Surface),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = OemColors.RoyalGold,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = OemColors.Silver,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -778,8 +779,10 @@ fun DashboardScreenPreview() {
         voiceState = VoiceUiState.Idle,
         onVoiceClick = {},
         onOpenWaze = {},
+        onOpenMaps = {},
         onOpenYouTube = {},
-        onOpenSpotify = {},
-        onEnableSplitScreen = {}
+        onEnableSplitScreen = {},
+        onOpenBluetoothPhone = {},
+        onToggleBrightness = {}
     )
 }

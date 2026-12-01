@@ -71,9 +71,13 @@ class MainActivity : ComponentActivity(), VoiceCommandExecutor {
                     }
                 },
                 onOpenWaze = { openWaze() },
+                onOpenMaps = { openMaps() },
                 onOpenYouTube = { openYouTube() },
-                onOpenSpotify = { openSpotify() },
-                onEnableSplitScreen = { enableSplitScreen() }
+                onEnableSplitScreen = { enableSplitScreen() },
+                onOpenBluetoothPhone = { openBluetoothSettings() },
+                onToggleBrightness = { isDay ->
+                    if (isDay) setDayBrightness() else setNightBrightness()
+                }
             )
         }
     }
@@ -137,6 +141,10 @@ class MainActivity : ComponentActivity(), VoiceCommandExecutor {
         launchPackage("com.waze")
     }
 
+    private fun openMaps() {
+        launchPackage("com.google.android.apps.maps")
+    }
+
     override fun openSpotify() {
         launchPackage("com.spotify.music")
     }
@@ -145,10 +153,17 @@ class MainActivity : ComponentActivity(), VoiceCommandExecutor {
         launchPackage("com.google.android.youtube")
     }
 
+    private fun openBluetoothSettings() {
+        val intent = Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+    }
+
     override fun enableSplitScreen() {
         val wazeIntent = packageManager.getLaunchIntentForPackage("com.waze")
-        val mediaIntent = packageManager.getLaunchIntentForPackage("com.spotify.music")
-            ?: packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+        val mediaIntent = packageManager.getLaunchIntentForPackage("com.google.android.youtube")
+            ?: packageManager.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
 
         if (wazeIntent != null) {
             wazeIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
