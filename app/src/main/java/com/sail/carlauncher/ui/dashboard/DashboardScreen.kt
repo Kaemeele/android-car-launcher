@@ -5,10 +5,7 @@ import android.content.Context
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
-import android.webkit.WebChromeClient
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import android.media.session.PlaybackState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -30,22 +27,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.VolumeDown
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material.icons.filled.Brightness4
+import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.sail.carlauncher.calls.CallNotificationListener
 import com.sail.carlauncher.calls.IncomingCallState
 import com.sail.carlauncher.data.location.TelemetryState
@@ -91,27 +85,19 @@ fun DashboardScreen(
     telemetry: TelemetryState,
     obdData: ObdData,
     callState: IncomingCallState = IncomingCallState(),
-    initialYouTubePanel: Boolean = false,
     onOpenWaze: () -> Unit,
     onOpenMaps: () -> Unit = {},
-    onOpenYouTube: () -> Unit = {},
+    onOpenYouTube: () -> Unit,
     onOpenUsbNetwork: () -> Unit = {},
     onMediaPrevious: () -> Unit = {},
-    onMediaPlay: () -> Unit = {},
-    onMediaStop: () -> Unit = {},
+    onMediaPlayPause: () -> Unit = {},
     onMediaNext: () -> Unit = {},
-    onVolumeDown: () -> Unit = {},
-    onVolumeUp: () -> Unit = {},
-    onNavVolumeDown: () -> Unit = {},
-    onNavVolumeUp: () -> Unit = {},
-    onCycleBrightness: (Float) -> Unit = {},
+    onToggleBrightness: (Boolean) -> Unit = {},
     onAnswerOnCar: () -> Unit = {},
     onAnswerOnPhone: () -> Unit = {},
     onRejectCall: () -> Unit = {}
 ) {
     var showDiagnostics by remember { mutableStateOf(false) }
-    var showYouTubePanel by remember { mutableStateOf(initialYouTubePanel) }
-    var brightnessStep by remember { mutableIntStateOf(2) }
 
     if (showDiagnostics) {
         DiagnosticsScreen(
@@ -124,11 +110,13 @@ fun DashboardScreen(
     val context = LocalContext.current
     val isInPreview = LocalInspectionMode.current
     var refreshKey by remember { mutableIntStateOf(0) }
-    var clockText by remember { mutableStateOf("00:15") }
+    var isDayBrightness by remember { mutableStateOf(true) }
+    var clockText by remember { mutableStateOf("00:32") }
     var dateText by remember { mutableStateOf("Mar, 01 Dic") }
     var mediaTitle by remember {
         mutableStateOf(if (isInPreview) "Lofi Chill Drive • YouTube" else "Sin reproducción")
     }
+    var isMediaPlaying by remember { mutableStateOf(isInPreview) }
 
     if (!isInPreview) {
         LaunchedEffect(refreshKey) {
@@ -146,21 +134,22 @@ fun DashboardScreen(
             val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val listenerComponent = ComponentName(context, CallNotificationListener::class.java)
 
-            fun updateTitle(controllers: List<MediaController>?) {
-                val title = controllers?.firstOrNull()
-                    ?.metadata
+            fun updateMedia(controllers: List<MediaController>?) {
+                val controller = controllers?.firstOrNull()
+                val title = controller?.metadata
                     ?.getString(MediaMetadata.METADATA_KEY_TITLE)
                     ?.takeIf { it.isNotBlank() }
                 mediaTitle = title ?: "Sin reproducción"
+                isMediaPlaying = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
             }
 
             val listener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
-                updateTitle(controllers)
+                updateMedia(controllers)
             }
 
             try {
                 if (msm != null) {
-                    updateTitle(msm.getActiveSessions(listenerComponent))
+                    updateMedia(msm.getActiveSessions(listenerComponent))
                     msm.addOnActiveSessionsChangedListener(listener, listenerComponent)
                 }
             } catch (_: SecurityException) {
@@ -205,97 +194,26 @@ fun DashboardScreen(
                         .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(
+                    OfflineVectorMap(
+                        latitude = telemetry.latitude,
+                        longitude = telemetry.longitude,
+                        bearingDeg = telemetry.bearingDeg,
+                        speedKmh = telemetry.speedKmh,
                         modifier = Modifier
                             .weight(0.70f)
                             .fillMaxHeight()
+                    )
+
+                    Column(
+                        modifier = Modifier
+                            .weight(0.30f)
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        OfflineVectorMap(
-                            latitude = telemetry.latitude,
-                            longitude = telemetry.longitude,
-                            bearingDeg = telemetry.bearingDeg,
-                            speedKmh = telemetry.speedKmh,
-                            modifier = Modifier.fillMaxSize()
-                        )
-
-                        Surface(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(12.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            color = OemColors.Surface.copy(alpha = 0.92f),
-                            border = BorderStroke(1.dp, OemColors.SilverBorder)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Navigation,
-                                    contentDescription = null,
-                                    tint = OemColors.RoyalGold,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = "NAV",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = OemColors.Silver
-                                )
-                                FilledIconButton(
-                                    onClick = onNavVolumeDown,
-                                    modifier = Modifier.size(36.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = OemColors.SurfaceElevated
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.VolumeDown,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                                FilledIconButton(
-                                    onClick = onNavVolumeUp,
-                                    modifier = Modifier.size(36.dp),
-                                    shape = RoundedCornerShape(10.dp),
-                                    colors = IconButtonDefaults.filledIconButtonColors(
-                                        containerColor = OemColors.RoyalBlue
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (showYouTubePanel) {
-                        YouTubeWebViewPanel(
-                            isInPreview = isInPreview,
-                            onClose = { showYouTubePanel = false },
-                            modifier = Modifier
-                                .weight(0.30f)
-                                .fillMaxHeight()
-                        )
-                    } else {
-                        Column(
-                            modifier = Modifier
-                                .weight(0.30f)
-                                .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
                         OemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.30f)
+                                .weight(0.28f)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -311,10 +229,10 @@ fun DashboardScreen(
                                     Column {
                                         Text(
                                             text = clockText,
-                                            fontSize = 38.sp,
+                                            fontSize = 36.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
-                                            lineHeight = 40.sp
+                                            lineHeight = 38.sp
                                         )
                                         Text(
                                             text = dateText,
@@ -327,22 +245,17 @@ fun DashboardScreen(
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Button(
                                             onClick = {
-                                                brightnessStep = (brightnessStep + 1) % 3
-                                                val level = when (brightnessStep) {
-                                                    0 -> 0.25f
-                                                    1 -> 0.60f
-                                                    else -> 1.0f
-                                                }
-                                                onCycleBrightness(level)
+                                                isDayBrightness = !isDayBrightness
+                                                onToggleBrightness(isDayBrightness)
                                             },
                                             modifier = Modifier.height(48.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
                                             border = BorderStroke(1.dp, OemColors.SilverBorder),
-                                            contentPadding = PaddingValues(horizontal = 10.dp)
+                                            contentPadding = PaddingValues(horizontal = 12.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Default.Brightness6,
+                                                imageVector = if (isDayBrightness) Icons.Default.Brightness7 else Icons.Default.Brightness4,
                                                 contentDescription = null,
                                                 tint = OemColors.RoyalGold,
                                                 modifier = Modifier.size(20.dp)
@@ -375,10 +288,10 @@ fun DashboardScreen(
                                 }
 
                                 Text(
-                                    text = "CHEVROLET SAIL • ${telemetry.bearingDeg.toInt()}°",
+                                    text = if (isDayBrightness) "MODO DÍA • CHEVROLET SAIL" else "MODO NOCHE • CHEVROLET SAIL",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = 1.sp,
+                                    letterSpacing = 0.8.sp,
                                     color = OemColors.RoyalGold
                                 )
                             }
@@ -387,279 +300,162 @@ fun DashboardScreen(
                         OemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.48f)
+                                .weight(0.32f)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(14.dp),
+                                    .padding(16.dp),
                                 verticalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Text(
-                                        text = "YOUTUBE / MEDIA",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.1.sp,
-                                        color = OemColors.RoyalGold
-                                    )
-                                    Button(
-                                        onClick = { showYouTubePanel = true },
-                                        modifier = Modifier.height(36.dp),
-                                        shape = RoundedCornerShape(10.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
-                                        border = BorderStroke(1.dp, OemColors.SilverBorder),
-                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.PlayCircle,
-                                            contentDescription = null,
-                                            tint = OemColors.AlertRed,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "YouTube",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = Color.White
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = "MULTIMEDIA",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 1.2.sp,
+                                    color = OemColors.RoyalGold
+                                )
 
                                 Text(
                                     text = mediaTitle,
-                                    fontSize = 16.sp,
+                                    fontSize = 17.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
 
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    FilledIconButton(
+                                        onClick = onMediaPrevious,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(58.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = OemColors.SurfaceElevated
+                                        )
                                     ) {
-                                        MediaActionButton(
-                                            icon = Icons.Default.FastRewind,
-                                            containerColor = OemColors.SurfaceElevated,
+                                        Icon(
+                                            imageVector = Icons.Default.SkipPrevious,
+                                            contentDescription = null,
                                             tint = OemColors.Silver,
-                                            onClick = onMediaPrevious,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        MediaActionButton(
-                                            icon = Icons.Default.PlayArrow,
-                                            containerColor = OemColors.RoyalBlue,
-                                            tint = Color.White,
-                                            onClick = onMediaPlay,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        MediaActionButton(
-                                            icon = Icons.Default.FastForward,
-                                            containerColor = OemColors.SurfaceElevated,
-                                            tint = OemColors.Silver,
-                                            onClick = onMediaNext,
-                                            modifier = Modifier.weight(1f)
+                                            modifier = Modifier.size(32.dp)
                                         )
                                     }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+
+                                    FilledIconButton(
+                                        onClick = onMediaPlayPause,
+                                        modifier = Modifier
+                                            .weight(1.2f)
+                                            .height(58.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = OemColors.RoyalBlue
+                                        )
                                     ) {
-                                        MediaActionButton(
-                                            icon = Icons.AutoMirrored.Filled.VolumeDown,
-                                            containerColor = OemColors.SurfaceElevated,
-                                            tint = OemColors.RoyalGold,
-                                            onClick = onVolumeDown,
-                                            modifier = Modifier.weight(1f)
+                                        Icon(
+                                            imageVector = if (isMediaPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(34.dp)
                                         )
-                                        MediaActionButton(
-                                            icon = Icons.Default.Stop,
-                                            containerColor = OemColors.SurfaceElevated,
-                                            tint = OemColors.AlertRed,
-                                            onClick = onMediaStop,
-                                            modifier = Modifier.weight(1f)
+                                    }
+
+                                    FilledIconButton(
+                                        onClick = onMediaNext,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(58.dp),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = OemColors.SurfaceElevated
                                         )
-                                        MediaActionButton(
-                                            icon = Icons.AutoMirrored.Filled.VolumeUp,
-                                            containerColor = OemColors.SurfaceElevated,
-                                            tint = OemColors.RoyalGold,
-                                            onClick = onVolumeUp,
-                                            modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.SkipNext,
+                                            contentDescription = null,
+                                            tint = OemColors.Silver,
+                                            modifier = Modifier.size(32.dp)
                                         )
                                     }
                                 }
                             }
                         }
 
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.22f),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .weight(0.40f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            OemShortcutButton(
-                                label = "Waze",
-                                icon = Icons.Default.Navigation,
-                                containerColor = OemColors.RoyalBlue,
-                                iconTint = Color.White,
-                                onClick = onOpenWaze,
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            OemShortcutButton(
-                                label = "Maps",
-                                icon = Icons.Default.Map,
-                                containerColor = OemColors.Surface,
-                                iconTint = OemColors.RoyalGold,
-                                onClick = onOpenMaps,
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OemShortcutButton(
+                                    label = "Waze",
+                                    icon = Icons.Default.Navigation,
+                                    containerColor = OemColors.RoyalBlue,
+                                    iconTint = Color.White,
+                                    onClick = onOpenWaze,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                                OemShortcutButton(
+                                    label = "Google Maps",
+                                    icon = Icons.Default.Map,
+                                    containerColor = OemColors.Surface,
+                                    iconTint = OemColors.RoyalGold,
+                                    onClick = onOpenMaps,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
+
+                            Row(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            OemShortcutButton(
-                                label = "USB / RED",
-                                icon = Icons.Default.Usb,
-                                containerColor = OemColors.Surface,
-                                iconTint = OemColors.Silver,
-                                onClick = {
-                                    refreshKey++
-                                    onOpenUsbNetwork()
-                                },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OemShortcutButton(
+                                    label = "YouTube",
+                                    icon = Icons.Default.PlayCircle,
+                                    containerColor = OemColors.Surface,
+                                    iconTint = OemColors.AlertRed,
+                                    onClick = onOpenYouTube,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                                OemShortcutButton(
+                                    label = "USB / RED",
+                                    icon = Icons.Default.Usb,
+                                    containerColor = OemColors.Surface,
+                                    iconTint = OemColors.Silver,
+                                    onClick = {
+                                        refreshKey++
+                                        onOpenUsbNetwork()
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                            }
                         }
-                    }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun YouTubeWebViewPanel(
-    isInPreview: Boolean,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
-        color = OemColors.Surface,
-        border = BorderStroke(1.dp, OemColors.RoyalGold)
-    ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(OemColors.SurfaceElevated)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.PlayCircle,
-                        contentDescription = null,
-                        tint = OemColors.AlertRed,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "YOUTUBE",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                        color = OemColors.RoyalGold
-                    )
-                }
-
-                Button(
-                    onClick = onClose,
-                    modifier = Modifier.height(40.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = OemColors.AlertRed),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Salir",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
-                }
-            }
-
-            if (isInPreview) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(OemColors.Background),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "YouTube WebView (30%)",
-                        color = OemColors.Silver,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            } else {
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.mediaPlaybackRequiresUserGesture = false
-                            settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
-                            webViewClient = WebViewClient()
-                            webChromeClient = WebChromeClient()
-                            loadUrl("https://m.youtube.com")
-                        }
-                    }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun MediaActionButton(
-    icon: ImageVector,
-    containerColor: Color,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    FilledIconButton(
-        onClick = onClick,
-        modifier = modifier.height(54.dp),
-        shape = RoundedCornerShape(12.dp),
-        colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(28.dp)
-        )
     }
 }
 
@@ -836,7 +632,7 @@ private fun OemShortcutButton(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, OemColors.SilverBorder),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor),
-        contentPadding = PaddingValues(6.dp)
+        contentPadding = PaddingValues(10.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -846,12 +642,12 @@ private fun OemShortcutButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(28.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = label,
-                fontSize = 13.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 maxLines = 1,
@@ -879,31 +675,6 @@ fun DashboardScreenPreview() {
             coolantTempC = 89,
             dtcCodes = emptyList()
         ),
-        onOpenWaze = {},
-        onOpenMaps = {},
-        onOpenYouTube = {}
-    )
-}
-
-@Preview(widthDp = 1280, heightDp = 720, showBackground = true)
-@Composable
-fun YouTubePanelPreview() {
-    DashboardScreen(
-        telemetry = TelemetryState(
-            speedKmh = 60,
-            bearingDeg = 90f,
-            altitudeMeters = 570.0,
-            latitude = -33.4489,
-            longitude = -70.6693,
-            isSpeedLimitExceeded = false
-        ),
-        obdData = ObdData(
-            isConnected = true,
-            batteryVoltage = 14.1f,
-            coolantTempC = 89,
-            dtcCodes = emptyList()
-        ),
-        initialYouTubePanel = true,
         onOpenWaze = {},
         onOpenMaps = {},
         onOpenYouTube = {}
