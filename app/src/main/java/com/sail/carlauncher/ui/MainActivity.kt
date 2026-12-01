@@ -7,6 +7,7 @@ import android.content.ServiceConnection
 import android.media.AudioManager
 import android.os.Bundle
 import android.os.IBinder
+import android.provider.Settings
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -67,6 +68,7 @@ class MainActivity : ComponentActivity() {
                 onOpenWaze = { launchPackage("com.waze") },
                 onOpenMaps = { launchPackage("com.google.android.apps.maps") },
                 onOpenYouTube = { launchPackage("com.google.android.youtube") },
+                onOpenUsbNetwork = { openUsbAndNetworkSettings() },
                 onMediaPrevious = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) },
                 onMediaPlay = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY) },
                 onMediaStop = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_STOP) },
@@ -96,6 +98,28 @@ class MainActivity : ComponentActivity() {
                 AudioManager.FLAG_SHOW_UI
             )
         } catch (_: Exception) {
+        }
+    }
+
+    private fun openUsbAndNetworkSettings() {
+        lifecycleScope.launch(Dispatchers.Default) {
+            if (!isServiceBound) {
+                val serviceIntent = Intent(this@MainActivity, CarCoreService::class.java)
+                bindService(serviceIntent, serviceConnection, Context.BIND_AUTO_CREATE)
+            }
+        }
+        val candidates = listOf(
+            Intent("android.settings.TETHER_SETTINGS"),
+            Intent(Settings.ACTION_WIRELESS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                startActivity(intent)
+                return
+            } catch (_: Exception) {
+            }
         }
     }
 

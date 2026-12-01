@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
@@ -52,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -86,6 +88,7 @@ fun DashboardScreen(
     onOpenWaze: () -> Unit,
     onOpenMaps: () -> Unit = {},
     onOpenYouTube: () -> Unit,
+    onOpenUsbNetwork: () -> Unit = {},
     onMediaPrevious: () -> Unit = {},
     onMediaPlay: () -> Unit = {},
     onMediaStop: () -> Unit = {},
@@ -108,14 +111,15 @@ fun DashboardScreen(
 
     val context = LocalContext.current
     val isInPreview = LocalInspectionMode.current
-    var clockText by remember { mutableStateOf("00:12") }
+    var refreshKey by remember { mutableIntStateOf(0) }
+    var clockText by remember { mutableStateOf("00:15") }
     var dateText by remember { mutableStateOf("Mar, 01 Dic") }
     var mediaTitle by remember {
         mutableStateOf(if (isInPreview) "Lofi Chill Drive • YouTube" else "Sin reproducción")
     }
 
     if (!isInPreview) {
-        LaunchedEffect(Unit) {
+        LaunchedEffect(refreshKey) {
             val timeFormat = SimpleDateFormat("HH:mm", Locale("es", "CL"))
             val dateFormat = SimpleDateFormat("EEE, dd MMM", Locale("es", "CL"))
             while (true) {
@@ -126,7 +130,7 @@ fun DashboardScreen(
             }
         }
 
-        DisposableEffect(context) {
+        DisposableEffect(context, refreshKey) {
             val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
             val listenerComponent = ComponentName(context, CallNotificationListener::class.java)
 
@@ -388,7 +392,7 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(0.22f),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             OemShortcutButton(
                                 label = "Waze",
@@ -406,6 +410,19 @@ fun DashboardScreen(
                                 containerColor = OemColors.Surface,
                                 iconTint = OemColors.RoyalGold,
                                 onClick = onOpenMaps,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                            OemShortcutButton(
+                                label = "USB / RED",
+                                icon = Icons.Default.Usb,
+                                containerColor = OemColors.Surface,
+                                iconTint = OemColors.Silver,
+                                onClick = {
+                                    refreshKey++
+                                    onOpenUsbNetwork()
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -614,25 +631,26 @@ private fun OemShortcutButton(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, OemColors.SilverBorder),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor),
-        contentPadding = PaddingValues(10.dp)
+        contentPadding = PaddingValues(6.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(24.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = label,
-                fontSize = 16.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
