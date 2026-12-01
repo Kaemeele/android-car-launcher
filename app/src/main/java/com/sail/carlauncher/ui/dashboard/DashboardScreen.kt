@@ -39,6 +39,7 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Usb
@@ -74,6 +75,7 @@ import com.sail.carlauncher.calls.IncomingCallState
 import com.sail.carlauncher.data.location.TelemetryState
 import com.sail.carlauncher.data.obd.BluetoothDeviceItem
 import com.sail.carlauncher.data.obd.ObdData
+import com.sail.carlauncher.radio.NativeRadioLauncher
 import com.sail.carlauncher.ui.theme.CarTheme
 import com.sail.carlauncher.ui.theme.OemColors
 import kotlinx.coroutines.delay
@@ -126,6 +128,9 @@ fun DashboardScreen(
 
     val context = LocalContext.current
     val isInPreview = LocalInspectionMode.current
+    val isRadioAvailable = remember(context, isInPreview) {
+        if (isInPreview) true else NativeRadioLauncher.isRadioAvailable(context)
+    }
     var refreshKey by remember { mutableIntStateOf(0) }
     var isDayBrightness by remember { mutableStateOf(true) }
     var clockText by remember { mutableStateOf("00:32") }
@@ -423,7 +428,7 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 OemShortcutButton(
                                     label = "Waze",
@@ -436,11 +441,21 @@ fun DashboardScreen(
                                         .fillMaxHeight()
                                 )
                                 OemShortcutButton(
-                                    label = "Google Maps",
+                                    label = "Maps",
                                     icon = Icons.Default.Map,
                                     containerColor = OemColors.Surface,
                                     iconTint = OemColors.RoyalGold,
                                     onClick = onOpenMaps,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                )
+                                OemShortcutButton(
+                                    label = "YouTube",
+                                    icon = Icons.Default.PlayCircle,
+                                    containerColor = OemColors.Surface,
+                                    iconTint = OemColors.AlertRed,
+                                    onClick = onOpenYouTube,
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
@@ -451,14 +466,15 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 OemShortcutButton(
-                                    label = "YouTube",
-                                    icon = Icons.Default.PlayCircle,
+                                    label = "Radio FM",
+                                    icon = Icons.Default.Radio,
                                     containerColor = OemColors.Surface,
-                                    iconTint = OemColors.AlertRed,
-                                    onClick = onOpenYouTube,
+                                    iconTint = if (isRadioAvailable) OemColors.RoyalGold else OemColors.TextSecondary,
+                                    enabled = isRadioAvailable,
+                                    onClick = { NativeRadioLauncher.openRadio(context) },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
@@ -649,16 +665,22 @@ private fun OemShortcutButton(
     icon: ImageVector,
     containerColor: Color,
     iconTint: Color,
+    enabled: Boolean = true,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, OemColors.SilverBorder),
-        colors = ButtonDefaults.buttonColors(containerColor = containerColor),
-        contentPadding = PaddingValues(10.dp)
+        border = BorderStroke(1.dp, if (enabled) OemColors.SilverBorder else OemColors.SurfaceElevated),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            disabledContainerColor = OemColors.Background,
+            disabledContentColor = OemColors.TextSecondary
+        ),
+        contentPadding = PaddingValues(8.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -667,16 +689,17 @@ private fun OemShortcutButton(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(28.dp)
+                tint = if (enabled) iconTint else OemColors.TextSecondary,
+                modifier = Modifier.size(26.dp)
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = label,
-                fontSize = 14.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = if (enabled) Color.White else OemColors.TextSecondary,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }

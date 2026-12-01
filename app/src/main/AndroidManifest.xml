@@ -18,6 +18,22 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <queries>
+        <package android:name="com.syu.radio" />
+        <package android:name="com.ts.radio" />
+        <package android:name="com.forfan.car.radio" />
+        <package android:name="com.qf.radio" />
+        <package android:name="com.tw.radio" />
+        <package android:name="com.microntek.radio" />
+        <package android:name="com.waze" />
+        <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.google.android.youtube" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         android:name=".CarLauncherApp"
         android:allowBackup="true"
