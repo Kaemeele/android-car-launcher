@@ -64,9 +64,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -97,15 +99,31 @@ fun DashboardScreen(
     onEnableSplitScreen: () -> Unit
 ) {
     val context = LocalContext.current
+    val isInPreview = LocalInspectionMode.current
     var activeController by remember { mutableStateOf<MediaController?>(null) }
-    var mediaState by remember { mutableStateOf(MediaUiState()) }
-
-    val bgDrawableId = remember(context) {
-        context.resources.getIdentifier("saber_bg", "drawable", context.packageName)
+    var mediaState by remember {
+        mutableStateOf(
+            if (isInPreview) {
+                MediaUiState(
+                    title = "Excalibur - Fate/Zero OST",
+                    artist = "Yuki Kajiura",
+                    isPlaying = true
+                )
+            } else {
+                MediaUiState()
+            }
+        )
     }
 
-    DisposableEffect(context) {
-        val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+    val bgDrawableId = remember(context, isInPreview) {
+        if (isInPreview) 0 else context.resources.getIdentifier("saber_bg", "drawable", context.packageName)
+    }
+
+    DisposableEffect(context, isInPreview) {
+        if (isInPreview) {
+            return@DisposableEffect onDispose { }
+        }
+        val msm = context.getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager
         val listenerComponent = ComponentName(context, MediaNotificationListener::class.java)
 
         fun updateFromControllers(controllers: List<MediaController>?) {
@@ -125,14 +143,16 @@ fun DashboardScreen(
         }
 
         try {
-            updateFromControllers(msm.getActiveSessions(listenerComponent))
-            msm.addOnActiveSessionsChangedListener(sessionListener, listenerComponent)
+            if (msm != null) {
+                updateFromControllers(msm.getActiveSessions(listenerComponent))
+                msm.addOnActiveSessionsChangedListener(sessionListener, listenerComponent)
+            }
         } catch (_: SecurityException) {
         }
 
         onDispose {
             try {
-                msm.removeOnActiveSessionsChangedListener(sessionListener)
+                msm?.removeOnActiveSessionsChangedListener(sessionListener)
             } catch (_: Exception) {
             }
         }
@@ -737,4 +757,29 @@ private fun SaberVoiceButton(
             )
         }
     }
+}
+
+@Preview(widthDp = 1280, heightDp = 720, showBackground = true)
+@Composable
+fun DashboardScreenPreview() {
+    DashboardScreen(
+        telemetry = TelemetryState(
+            speedKmh = 84,
+            bearingDeg = 215f,
+            altitudeMeters = 570.0,
+            isSpeedLimitExceeded = false
+        ),
+        obdData = ObdData(
+            isConnected = true,
+            batteryVoltage = 14.1f,
+            coolantTempC = 89,
+            dtcCodes = emptyList()
+        ),
+        voiceState = VoiceUiState.Idle,
+        onVoiceClick = {},
+        onOpenWaze = {},
+        onOpenYouTube = {},
+        onOpenSpotify = {},
+        onEnableSplitScreen = {}
+    )
 }
