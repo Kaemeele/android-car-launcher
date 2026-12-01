@@ -22,19 +22,25 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,12 +82,28 @@ fun DashboardScreen(
     onOpenWaze: () -> Unit,
     onOpenMaps: () -> Unit = {},
     onOpenYouTube: () -> Unit,
+    onMediaPrevious: () -> Unit = {},
+    onMediaPlay: () -> Unit = {},
+    onMediaStop: () -> Unit = {},
+    onMediaNext: () -> Unit = {},
+    onVolumeDown: () -> Unit = {},
+    onVolumeUp: () -> Unit = {},
     onAnswerOnCar: () -> Unit = {},
     onAnswerOnPhone: () -> Unit = {},
     onRejectCall: () -> Unit = {}
 ) {
+    var showDiagnostics by remember { mutableStateOf(false) }
+
+    if (showDiagnostics) {
+        DiagnosticsScreen(
+            obdData = obdData,
+            onBack = { showDiagnostics = false }
+        )
+        return
+    }
+
     val isInPreview = LocalInspectionMode.current
-    var clockText by remember { mutableStateOf("00:05") }
+    var clockText by remember { mutableStateOf("00:08") }
     var dateText by remember { mutableStateOf("Mar, 01 Dic") }
 
     if (!isInPreview) {
@@ -133,31 +155,31 @@ fun DashboardScreen(
                         bearingDeg = telemetry.bearingDeg,
                         speedKmh = telemetry.speedKmh,
                         modifier = Modifier
-                            .weight(0.46f)
+                            .weight(0.50f)
                             .fillMaxHeight()
                     )
 
                     Column(
                         modifier = Modifier
-                            .weight(0.54f)
+                            .weight(0.50f)
                             .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         OemCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.50f),
+                                .weight(0.42f),
                             borderColor = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else OemColors.SilverBorder
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 24.dp, vertical = 16.dp),
+                                    .padding(horizontal = 22.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Column(
-                                    modifier = Modifier.weight(0.42f),
+                                    modifier = Modifier.weight(0.44f),
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Text(
@@ -167,25 +189,25 @@ fun DashboardScreen(
                                         letterSpacing = 1.4.sp,
                                         color = OemColors.RoyalGold
                                     )
-                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = clockText,
-                                        fontSize = 52.sp,
+                                        fontSize = 48.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White,
-                                        lineHeight = 54.sp
+                                        lineHeight = 50.sp
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = dateText,
-                                        fontSize = 18.sp,
+                                        fontSize = 17.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = OemColors.Silver
                                     )
-                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
                                     Text(
-                                        text = "Rumbo ${telemetry.bearingDeg.toInt()}°  •  ${telemetry.altitudeMeters.toInt()} m",
-                                        fontSize = 14.sp,
+                                        text = "Rumbo ${telemetry.bearingDeg.toInt()}° • ${telemetry.altitudeMeters.toInt()} m",
+                                        fontSize = 13.sp,
                                         color = OemColors.TextSecondary
                                     )
                                 }
@@ -194,52 +216,109 @@ fun DashboardScreen(
                                     speedKmh = telemetry.speedKmh,
                                     isLimitExceeded = telemetry.isSpeedLimitExceeded,
                                     modifier = Modifier
-                                        .weight(0.58f)
+                                        .weight(0.56f)
                                         .fillMaxHeight()
                                 )
+                            }
+                        }
+
+                        OemCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(0.32f)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "CONTROLES YOUTUBE / MEDIA",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 1.2.sp,
+                                        color = OemColors.RoyalGold
+                                    )
+                                    Button(
+                                        onClick = onOpenYouTube,
+                                        modifier = Modifier.height(40.dp),
+                                        shape = RoundedCornerShape(10.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
+                                        border = BorderStroke(1.dp, OemColors.SilverBorder),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.PlayCircle,
+                                            contentDescription = null,
+                                            tint = OemColors.AlertRed,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = "Abrir YouTube",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MediaActionIcon(
+                                        icon = Icons.Default.FastRewind,
+                                        containerColor = OemColors.SurfaceElevated,
+                                        tint = OemColors.Silver,
+                                        onClick = onMediaPrevious
+                                    )
+                                    MediaActionIcon(
+                                        icon = Icons.Default.PlayArrow,
+                                        containerColor = OemColors.RoyalBlue,
+                                        tint = Color.White,
+                                        onClick = onMediaPlay
+                                    )
+                                    MediaActionIcon(
+                                        icon = Icons.Default.Stop,
+                                        containerColor = OemColors.SurfaceElevated,
+                                        tint = OemColors.AlertRed,
+                                        onClick = onMediaStop
+                                    )
+                                    MediaActionIcon(
+                                        icon = Icons.Default.FastForward,
+                                        containerColor = OemColors.SurfaceElevated,
+                                        tint = OemColors.Silver,
+                                        onClick = onMediaNext
+                                    )
+                                    MediaActionIcon(
+                                        icon = Icons.AutoMirrored.Filled.VolumeDown,
+                                        containerColor = OemColors.SurfaceElevated,
+                                        tint = OemColors.RoyalGold,
+                                        onClick = onVolumeDown
+                                    )
+                                    MediaActionIcon(
+                                        icon = Icons.AutoMirrored.Filled.VolumeUp,
+                                        containerColor = OemColors.SurfaceElevated,
+                                        tint = OemColors.RoyalGold,
+                                        onClick = onVolumeUp
+                                    )
+                                }
                             }
                         }
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .weight(0.22f),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            OemTelemetryTile(
-                                icon = Icons.Default.BatteryChargingFull,
-                                label = "BATERÍA",
-                                value = "${obdData.batteryVoltage}V",
-                                valueColor = OemColors.RoyalGold,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            OemTelemetryTile(
-                                icon = Icons.Default.Thermostat,
-                                label = "REFRIGERANTE",
-                                value = "${obdData.coolantTempC}°C",
-                                valueColor = if (obdData.coolantTempC > 102) OemColors.AlertRed else OemColors.OkGreen,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                            OemTelemetryTile(
-                                icon = Icons.Default.DirectionsCar,
-                                label = "MOTOR",
-                                value = if (!obdData.isConnected) "OFF" else if (obdData.dtcCodes.isEmpty()) "OK" else "${obdData.dtcCodes.size} DTC",
-                                valueColor = if (!obdData.isConnected) OemColors.TextSecondary else if (obdData.dtcCodes.isEmpty()) OemColors.OkGreen else OemColors.RoyalGold,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(0.28f),
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                .weight(0.26f),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             OemShortcutButton(
                                 label = "Waze",
@@ -262,11 +341,11 @@ fun DashboardScreen(
                                     .fillMaxHeight()
                             )
                             OemShortcutButton(
-                                label = "YouTube",
-                                icon = Icons.Default.PlayCircle,
+                                label = "OBD2 / Motor",
+                                icon = Icons.Default.DirectionsCar,
                                 containerColor = OemColors.Surface,
-                                iconTint = OemColors.AlertRed,
-                                onClick = onOpenYouTube,
+                                iconTint = OemColors.OkGreen,
+                                onClick = { showDiagnostics = true },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -276,6 +355,28 @@ fun DashboardScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MediaActionIcon(
+    icon: ImageVector,
+    containerColor: Color,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    FilledIconButton(
+        onClick = onClick,
+        modifier = Modifier.size(60.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(30.dp)
+        )
     }
 }
 
@@ -438,50 +539,6 @@ private fun OemCard(
 }
 
 @Composable
-private fun OemTelemetryTile(
-    icon: ImageVector,
-    label: String,
-    value: String,
-    valueColor: Color,
-    modifier: Modifier = Modifier
-) {
-    OemCard(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = OemColors.Silver,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = label,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = OemColors.TextSecondary,
-                    maxLines = 1
-                )
-            }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = value,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = valueColor,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
 private fun OemSpeedometer(
     speedKmh: Int,
     isLimitExceeded: Boolean,
@@ -495,7 +552,7 @@ private fun OemSpeedometer(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val strokeWidth = 12.dp.toPx()
+            val strokeWidth = 11.dp.toPx()
             val diameter = (size.minDimension - strokeWidth * 2f).coerceAtLeast(40f)
             val topLeft = Offset(
                 x = (size.width - diameter) / 2f,
@@ -532,14 +589,14 @@ private fun OemSpeedometer(
         ) {
             Text(
                 text = "$speedKmh",
-                fontSize = 66.sp,
+                fontSize = 60.sp,
                 fontWeight = FontWeight.Bold,
                 color = if (isLimitExceeded) OemColors.AlertRed else Color.White,
-                lineHeight = 68.sp
+                lineHeight = 62.sp
             )
             Text(
                 text = "km/h",
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Medium,
                 color = OemColors.RoyalGold
             )
@@ -562,7 +619,7 @@ private fun OemShortcutButton(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, OemColors.SilverBorder),
         colors = ButtonDefaults.buttonColors(containerColor = containerColor),
-        contentPadding = PaddingValues(12.dp)
+        contentPadding = PaddingValues(10.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -572,12 +629,12 @@ private fun OemShortcutButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(34.dp)
+                modifier = Modifier.size(30.dp)
             )
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = label,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
                 maxLines = 1

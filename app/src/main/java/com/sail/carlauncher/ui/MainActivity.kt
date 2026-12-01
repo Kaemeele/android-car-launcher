@@ -4,8 +4,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.IBinder
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
@@ -26,6 +28,7 @@ class MainActivity : ComponentActivity() {
 
     private var coreService by mutableStateOf<CarCoreService?>(null)
     private var isServiceBound = false
+    private lateinit var audioManager: AudioManager
 
     private val fallbackTelemetry = MutableStateFlow(TelemetryState())
     private val fallbackObd = MutableStateFlow(ObdData())
@@ -45,6 +48,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
         lifecycleScope.launch(Dispatchers.Default) {
             val intent = Intent(this@MainActivity, CarCoreService::class.java)
@@ -63,10 +67,35 @@ class MainActivity : ComponentActivity() {
                 onOpenWaze = { launchPackage("com.waze") },
                 onOpenMaps = { launchPackage("com.google.android.apps.maps") },
                 onOpenYouTube = { launchPackage("com.google.android.youtube") },
+                onMediaPrevious = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) },
+                onMediaPlay = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY) },
+                onMediaStop = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_STOP) },
+                onMediaNext = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) },
+                onVolumeDown = { adjustMediaVolume(AudioManager.ADJUST_LOWER) },
+                onVolumeUp = { adjustMediaVolume(AudioManager.ADJUST_RAISE) },
                 onAnswerOnCar = { CallStateManager.answerOnCar(this) },
                 onAnswerOnPhone = { CallStateManager.answerOnPhone(this) },
                 onRejectCall = { CallStateManager.rejectCall(this) }
             )
+        }
+    }
+
+    private fun sendMediaKey(keyCode: Int) {
+        try {
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
+            audioManager.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun adjustMediaVolume(direction: Int) {
+        try {
+            audioManager.adjustStreamVolume(
+                AudioManager.STREAM_MUSIC,
+                direction,
+                AudioManager.FLAG_SHOW_UI
+            )
+        } catch (_: Exception) {
         }
     }
 
