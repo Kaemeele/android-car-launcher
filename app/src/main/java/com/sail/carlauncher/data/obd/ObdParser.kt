@@ -2,8 +2,14 @@ package com.sail.carlauncher.data.obd
 
 data class ObdData(
     val isConnected: Boolean = false,
+    val isSimulated: Boolean = false,
+    val connectionStatus: String = "Simulación / Sin adaptador",
     val batteryVoltage: Float = 0f,
     val coolantTempC: Int = 0,
+    val rpm: Int = 0,
+    val ecuSpeedKmh: Int = 0,
+    val intakeTempC: Int = 0,
+    val engineLoadPercent: Int = 0,
     val dtcCodes: List<String> = emptyList()
 )
 
@@ -20,6 +26,30 @@ object ObdParser {
         val bytes = extractHexBytes(raw, "4105")
         if (bytes.isEmpty()) return null
         return bytes[0] - 40
+    }
+
+    fun parseRpm(raw: String): Int? {
+        val bytes = extractHexBytes(raw, "410C")
+        if (bytes.size < 2) return null
+        return ((bytes[0] * 256) + bytes[1]) / 4
+    }
+
+    fun parseVehicleSpeed(raw: String): Int? {
+        val bytes = extractHexBytes(raw, "410D")
+        if (bytes.isEmpty()) return null
+        return bytes[0]
+    }
+
+    fun parseIntakeTemp(raw: String): Int? {
+        val bytes = extractHexBytes(raw, "410F")
+        if (bytes.isEmpty()) return null
+        return bytes[0] - 40
+    }
+
+    fun parseEngineLoad(raw: String): Int? {
+        val bytes = extractHexBytes(raw, "4104")
+        if (bytes.isEmpty()) return null
+        return (bytes[0] * 100) / 255
     }
 
     fun parseDtcCodes(raw: String): List<String> {

@@ -1,7 +1,9 @@
 package com.sail.carlauncher.ui.dashboard
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,12 +15,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -27,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -50,8 +57,8 @@ fun DiagnosticsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp)
+                    .padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -61,37 +68,76 @@ fun DiagnosticsScreen(
                     Column {
                         Text(
                             text = "DIAGNÓSTICO DEL VEHÍCULO",
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             letterSpacing = 1.4.sp,
                             color = OemColors.RoyalGold
                         )
-                        Text(
-                            text = "Telemetría OBD2 • Chevrolet Sail",
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                text = "Telemetría OBD2 • Chevrolet Sail",
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = OemColors.Surface,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (obdData.isConnected && !obdData.isSimulated) OemColors.OkGreen else OemColors.RoyalGold
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(8.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (obdData.isConnected && !obdData.isSimulated) {
+                                                    OemColors.OkGreen
+                                                } else {
+                                                    OemColors.RoyalGold
+                                                }
+                                            )
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = obdData.connectionStatus,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = OemColors.Silver
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Button(
                         onClick = onBack,
-                        modifier = Modifier.height(64.dp),
+                        modifier = Modifier.height(58.dp),
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, OemColors.RoyalGold),
                         colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
-                        contentPadding = PaddingValues(horizontal = 24.dp)
+                        contentPadding = PaddingValues(horizontal = 22.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "Volver al Tablero",
-                            fontSize = 18.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -101,8 +147,8 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        .weight(0.56f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     DiagnosticDetailCard(
                         icon = Icons.Default.BatteryChargingFull,
@@ -149,6 +195,54 @@ fun DiagnosticsScreen(
                             .fillMaxHeight()
                     )
                 }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.44f),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    CompactDiagnosticCard(
+                        icon = Icons.Default.Speed,
+                        title = "RPM",
+                        value = "${obdData.rpm}",
+                        unit = "rpm",
+                        accentColor = Color.White,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    CompactDiagnosticCard(
+                        icon = Icons.Default.DirectionsCar,
+                        title = "VELOCIDAD ECU",
+                        value = "${obdData.ecuSpeedKmh}",
+                        unit = "km/h",
+                        accentColor = OemColors.RoyalGold,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    CompactDiagnosticCard(
+                        icon = Icons.Default.Air,
+                        title = "ADMISIÓN",
+                        value = "${obdData.intakeTempC}",
+                        unit = "°C",
+                        accentColor = OemColors.Silver,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    CompactDiagnosticCard(
+                        icon = Icons.Default.Tune,
+                        title = "CARGA",
+                        value = "${obdData.engineLoadPercent}",
+                        unit = "%",
+                        accentColor = if (obdData.engineLoadPercent > 85) OemColors.RoyalGold else OemColors.OkGreen,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
         }
     }
@@ -172,7 +266,7 @@ private fun DiagnosticDetailCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(20.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.Start
         ) {
@@ -181,12 +275,12 @@ private fun DiagnosticDetailCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(34.dp)
+                    modifier = Modifier.size(30.dp)
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = title,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 1.sp,
                     color = OemColors.Silver
@@ -195,16 +289,76 @@ private fun DiagnosticDetailCard(
 
             Text(
                 text = value,
-                fontSize = 48.sp,
+                fontSize = 44.sp,
                 fontWeight = FontWeight.Bold,
                 color = accentColor
             )
 
             Text(
                 text = subtitle,
-                fontSize = 16.sp,
+                fontSize = 15.sp,
                 color = OemColors.TextSecondary
             )
+        }
+    }
+}
+
+@Composable
+private fun CompactDiagnosticCard(
+    icon: ImageVector,
+    title: String,
+    value: String,
+    unit: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        color = OemColors.Surface,
+        border = BorderStroke(1.dp, OemColors.SilverBorder)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(18.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.Start
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = OemColors.RoyalGold,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.8.sp,
+                    color = OemColors.TextSecondary
+                )
+            }
+
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = value,
+                    fontSize = 36.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = accentColor,
+                    lineHeight = 38.sp
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = unit,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = OemColors.Silver,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+            }
         }
     }
 }
@@ -215,8 +369,14 @@ fun DiagnosticsScreenPreview() {
     DiagnosticsScreen(
         obdData = ObdData(
             isConnected = true,
+            isSimulated = false,
+            connectionStatus = "OBD2 Conectado",
             batteryVoltage = 14.1f,
             coolantTempC = 89,
+            rpm = 850,
+            ecuSpeedKmh = 64,
+            intakeTempC = 29,
+            engineLoadPercent = 24,
             dtcCodes = emptyList()
         ),
         onBack = {}

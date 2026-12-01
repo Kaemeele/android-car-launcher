@@ -37,8 +37,8 @@ class Elm327Client(
 
     private val sppUuid: UUID = UUID.fromString("00001101-0000-1000-8000-00805F9B34FB")
     private val bluetoothManager =
-        context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
-    private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager.adapter
+        context.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
+    private val bluetoothAdapter: BluetoothAdapter? = bluetoothManager?.adapter
 
     private val _obdData = MutableStateFlow(ObdData())
     override val obdData: StateFlow<ObdData> = _obdData.asStateFlow()
@@ -50,7 +50,11 @@ class Elm327Client(
         stop()
         pollingJob = scope.launch(Dispatchers.IO) {
             if (!hasBluetoothConnectPermission() || bluetoothAdapter == null || deviceAddress.isNullOrBlank()) {
-                _obdData.value = ObdData(isConnected = false)
+                _obdData.value = ObdData(
+                    isConnected = false,
+                    isSimulated = false,
+                    connectionStatus = "Simulación / Sin adaptador"
+                )
                 return@launch
             }
 
@@ -66,12 +70,20 @@ class Elm327Client(
                     sendCommand(output, input, "ATE0")
                     sendCommand(output, input, "ATSP0")
 
-                    _obdData.value = _obdData.value.copy(isConnected = true)
+                    _obdData.value = _obdData.value.copy(
+                        isConnected = true,
+                        isSimulated = false,
+                        connectionStatus = "OBD2 Conectado"
+                    )
 
                     var dtcCounter = 0
                     while (isActive && connectedSocket.isConnected) {
                         val voltRaw = sendCommand(output, input, "ATRV")
                         val coolantRaw = sendCommand(output, input, "0105")
+                        val rpmRaw = sendCommand(output, input, "010C")
+                        val speedRaw = sendCommand(output, input, "010D")
+                        val intakeRaw = sendCommand(output, input, "010F")
+                        val loadRaw = sendCommand(output, input, "0104")
                         val dtcs = if (dtcCounter % 15 == 0) {
                             ObdParser.parseDtcCodes(sendCommand(output, input, "03"))
                         } else {
@@ -81,17 +93,39 @@ class Elm327Client(
 
                         _obdData.value = ObdData(
                             isConnected = true,
+                            isSimulated = false,
+                            connectionStatus = "OBD2 Conectado",
                             batteryVoltage = ObdParser.parseVoltage(voltRaw)
                                 ?: _obdData.value.batteryVoltage,
                             coolantTempC = ObdParser.parseCoolantTemp(coolantRaw)
                                 ?: _obdData.value.coolantTempC,
+                            rpm = ObdParser.parseRpm(rpmRaw)
+                                ?: _obdData.value.rpm,
+                            ecuSpeedKmh = ObdParser.parseVehicleSpeed(speedRaw)
+                                ?: _obdData.value.ecuSpeedKmh,
+                            intakeTempC = ObdParser.parseIntakeTemp(intakeRaw)
+                                ?: _obdData.value.intakeTempC,
+                            engineLoadPercent = ObdParser.parseEngineLoad(loadRaw)
+                                ?: _obdData.value.engineLoadPercent,
                             dtcCodes = dtcs
                         )
                         delay(1500L)
                     }
+                } catch (_: SecurityException) {
+                    closeSocket()
+                    _obdData.value = ObdData(
+                        isConnected = false,
+                        isSimulated = false,
+                        connectionStatus = "Simulación / Sin adaptador"
+                    )
+                    return@launch
                 } catch (_: Exception) {
                     closeSocket()
-                    _obdData.value = ObdData(isConnected = false)
+                    _obdData.value = ObdData(
+                        isConnected = false,
+                        isSimulated = false,
+                        connectionStatus = "Simulación / Sin adaptador"
+                    )
                     delay(5000L)
                 }
             }
@@ -161,7 +195,11 @@ class Elm327Client(
         pollingJob?.cancel()
         pollingJob = null
         closeSocket()
-        _obdData.value = ObdData(isConnected = false)
+        _obdData.value = ObdData(
+            isConnected = false,
+            isSimulated = false,
+            connectionStatus = "Simulación / Sin adaptador"
+        )
     }
 }
 
@@ -172,15 +210,25 @@ class MockObdSource : ObdSource {
 
     override fun start(scope: CoroutineScope, deviceAddress: String?) {
         stop()
-        job = scope.launch(Dispatchers.Default) {
-            var temp = 78
+        job = scope.launch(Dispatchers.IO) {
+            var temp = 84
             while (isActive) {
-                val voltage = 13.8f + Random.nextFloat() * 0.5f
+                val voltage = 13.9f + Random.nextFloat() * 0.4f
+                val rpm = 820 + Random.nextInt(0, 140)
+                val speed = 0
+                val intake = 27 + Random.nextInt(0, 4)
+                val load = 21 + Random.nextInt(0, 8)
                 if (temp < 90) temp += 1
                 _obdData.value = ObdData(
                     isConnected = true,
+                    isSimulated = true,
+                    connectionStatus = "Simulación / Sin adaptador",
                     batteryVoltage = (voltage * 10f).toInt() / 10f,
                     coolantTempC = temp,
+                    rpm = rpm,
+                    ecuSpeedKmh = speed,
+                    intakeTempC = intake,
+                    engineLoadPercent = load,
                     dtcCodes = emptyList()
                 )
                 delay(2000L)
@@ -191,6 +239,10 @@ class MockObdSource : ObdSource {
     override fun stop() {
         job?.cancel()
         job = null
-        _obdData.value = ObdData(isConnected = false)
+        _obdData.value = ObdData(
+            isConnected = false,
+            isSimulated = true,
+            connectionStatus = "Simulación / Sin adaptador"
+        )
     }
 }
