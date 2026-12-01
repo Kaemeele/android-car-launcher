@@ -93,6 +93,10 @@ fun DashboardScreen(
     onMediaPlayPause: () -> Unit = {},
     onMediaNext: () -> Unit = {},
     onToggleBrightness: (Boolean) -> Unit = {},
+    onOpenAppPermissions: () -> Unit = {},
+    onOpenNotificationAccess: () -> Unit = {},
+    onOpenWriteSettings: () -> Unit = {},
+    onRetryObd: () -> Unit = {},
     onAnswerOnCar: () -> Unit = {},
     onAnswerOnPhone: () -> Unit = {},
     onRejectCall: () -> Unit = {}
@@ -102,7 +106,11 @@ fun DashboardScreen(
     if (showDiagnostics) {
         DiagnosticsScreen(
             obdData = obdData,
-            onBack = { showDiagnostics = false }
+            onBack = { showDiagnostics = false },
+            onOpenAppPermissions = onOpenAppPermissions,
+            onOpenNotificationAccess = onOpenNotificationAccess,
+            onOpenWriteSettings = onOpenWriteSettings,
+            onRetryObd = onRetryObd
         )
         return
     }

@@ -46,6 +46,21 @@ class Elm327Client(
     private var socket: BluetoothSocket? = null
     private var pollingJob: Job? = null
 
+    @SuppressLint("MissingPermission")
+    fun findPairedObdAddress(): String? {
+        if (!hasBluetoothConnectPermission() || bluetoothAdapter == null) return null
+        return try {
+            val bonded = bluetoothAdapter.bondedDevices.orEmpty()
+            val obdDevice = bonded.firstOrNull { device ->
+                val name = device.name?.uppercase().orEmpty()
+                name.contains("OBD") || name.contains("ELM") || name.contains("VLINK")
+            }
+            obdDevice?.address
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
     override fun start(scope: CoroutineScope, deviceAddress: String?) {
         stop()
         pollingJob = scope.launch(Dispatchers.IO) {

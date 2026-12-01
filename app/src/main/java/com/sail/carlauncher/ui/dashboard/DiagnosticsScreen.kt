@@ -21,13 +21,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -48,7 +53,11 @@ import com.sail.carlauncher.ui.theme.OemColors
 @Composable
 fun DiagnosticsScreen(
     obdData: ObdData,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenAppPermissions: () -> Unit = {},
+    onOpenNotificationAccess: () -> Unit = {},
+    onOpenWriteSettings: () -> Unit = {},
+    onRetryObd: () -> Unit = {}
 ) {
     CarTheme {
         Surface(
@@ -81,7 +90,7 @@ fun DiagnosticsScreen(
                         ) {
                             Text(
                                 text = "Telemetría OBD2 • Chevrolet Sail",
-                                fontSize = 24.sp,
+                                fontSize = 22.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color.White
                             )
@@ -123,7 +132,7 @@ fun DiagnosticsScreen(
 
                     Button(
                         onClick = onBack,
-                        modifier = Modifier.height(52.dp),
+                        modifier = Modifier.height(50.dp),
                         shape = RoundedCornerShape(14.dp),
                         border = BorderStroke(1.dp, OemColors.RoyalGold),
                         colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
@@ -138,7 +147,7 @@ fun DiagnosticsScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Volver al Tablero",
-                            fontSize = 16.sp,
+                            fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -148,7 +157,7 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.54f),
+                        .weight(0.46f),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     DiagnosticDetailCard(
@@ -200,7 +209,7 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.46f),
+                        .weight(0.38f),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     CompactDiagnosticCard(
@@ -244,8 +253,82 @@ fun DiagnosticsScreen(
                             .fillMaxHeight()
                     )
                 }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(0.16f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsShortcutButton(
+                        icon = Icons.Default.LocationOn,
+                        label = "Permisos GPS / BT",
+                        onClick = onOpenAppPermissions,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    SettingsShortcutButton(
+                        icon = Icons.Default.Notifications,
+                        label = "Acceso Notificaciones",
+                        onClick = onOpenNotificationAccess,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    SettingsShortcutButton(
+                        icon = Icons.Default.Brightness6,
+                        label = "Permiso Brillo",
+                        onClick = onOpenWriteSettings,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    SettingsShortcutButton(
+                        icon = Icons.Default.Refresh,
+                        label = "Reconectar OBD2",
+                        onClick = onRetryObd,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsShortcutButton(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, OemColors.SilverBorder),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = OemColors.Surface),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = OemColors.RoyalGold,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = OemColors.Silver,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -276,12 +359,12 @@ private fun DiagnosticDetailCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(24.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = title,
-                    fontSize = 14.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     letterSpacing = 0.8.sp,
                     color = OemColors.Silver,
@@ -292,8 +375,8 @@ private fun DiagnosticDetailCard(
 
             Text(
                 text = value,
-                fontSize = 36.sp,
-                lineHeight = 40.sp,
+                fontSize = 34.sp,
+                lineHeight = 38.sp,
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
                 maxLines = 1,
@@ -302,8 +385,8 @@ private fun DiagnosticDetailCard(
 
             Text(
                 text = subtitle,
-                fontSize = 14.sp,
-                lineHeight = 18.sp,
+                fontSize = 13.sp,
+                lineHeight = 17.sp,
                 color = OemColors.TextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -356,8 +439,8 @@ private fun CompactDiagnosticCard(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = value,
-                    fontSize = 30.sp,
-                    lineHeight = 34.sp,
+                    fontSize = 28.sp,
+                    lineHeight = 32.sp,
                     fontWeight = FontWeight.Bold,
                     color = accentColor,
                     maxLines = 1
@@ -369,7 +452,7 @@ private fun CompactDiagnosticCard(
                     lineHeight = 18.sp,
                     fontWeight = FontWeight.Medium,
                     color = OemColors.Silver,
-                    modifier = Modifier.padding(bottom = 3.dp)
+                    modifier = Modifier.padding(bottom = 2.dp)
                 )
             }
         }

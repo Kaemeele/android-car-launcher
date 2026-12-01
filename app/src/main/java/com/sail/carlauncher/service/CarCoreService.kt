@@ -20,16 +20,18 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.sail.carlauncher.data.location.GpsTelemetrySource
 import com.sail.carlauncher.data.location.TelemetryState
+import com.sail.carlauncher.data.obd.Elm327Client
 import com.sail.carlauncher.data.obd.MockObdSource
 import com.sail.carlauncher.data.obd.ObdData
-import com.sail.carlauncher.data.obd.ObdSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -58,15 +60,17 @@ class CarCoreService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private lateinit var gpsSource: GpsTelemetrySource
-    private lateinit var obdSource: ObdSource
+    private lateinit var elm327Client: Elm327Client
+    private val mockObdSource = MockObdSource()
 
     private val _telemetry = MutableStateFlow(TelemetryState())
     val telemetry: StateFlow<TelemetryState> = _telemetry.asStateFlow()
 
-    val obdData: StateFlow<ObdData>
-        get() = obdSource.obdData
+    private val _obdData = MutableStateFlow(ObdData())
+    val obdData: StateFlow<ObdData> = _obdData.asStateFlow()
 
     private val _speedLimitKmh = MutableStateFlow(100)
+    private var obdObserverJob: Job? = null
 
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -81,12 +85,12 @@ class CarCoreService : Service() {
     override fun onCreate() {
         super.onCreate()
         gpsSource = GpsTelemetrySource(this)
-        obdSource = MockObdSource()
+        elm327Client = Elm327Client(this)
 
         registerScreenReceiver()
         startForegroundSafely()
         startTelemetryCollection()
-        obdSource.start(serviceScope, null)
+        startObdWithFallback()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -100,6 +104,31 @@ class CarCoreService : Service() {
     }
 
     override fun onBind(intent: Intent?): IBinder = binder
+
+    fun refreshObdConnection() {
+        startObdWithFallback()
+    }
+
+    private fun startObdWithFallback() {
+        obdObserverJob?.cancel()
+        serviceScope.launch(Dispatchers.IO) {
+            val pairedAddress = elm327Client.findPairedObdAddress()
+            if (pairedAddress != null) {
+                elm327Client.start(serviceScope, pairedAddress)
+            } else {
+                elm327Client.stop()
+            }
+            mockObdSource.start(serviceScope, null)
+        }
+
+        obdObserverJob = serviceScope.launch(Dispatchers.Default) {
+            combine(elm327Client.obdData, mockObdSource.obdData) { real, mock ->
+                if (real.isConnected) real else mock
+            }.collect { combined ->
+                _obdData.value = combined
+            }
+        }
+    }
 
     fun applyDayNightBrightness(isDay: Boolean) {
         if (!Settings.System.canWrite(this)) return
@@ -193,7 +222,9 @@ class CarCoreService : Service() {
             unregisterReceiver(screenReceiver)
         } catch (_: IllegalArgumentException) {
         }
-        obdSource.stop()
+        obdObserverJob?.cancel()
+        elm327Client.stop()
+        mockObdSource.stop()
         serviceScope.cancel()
     }
 

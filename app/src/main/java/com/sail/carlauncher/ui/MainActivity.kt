@@ -5,10 +5,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Bundle
 import android.os.IBinder
 import android.provider.Settings
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
@@ -65,14 +67,18 @@ class MainActivity : ComponentActivity() {
                 telemetry = telemetry,
                 obdData = obd,
                 callState = callState,
-                onOpenWaze = { launchPackage("com.waze") },
-                onOpenMaps = { launchPackage("com.google.android.apps.maps") },
-                onOpenYouTube = { launchPackage("com.google.android.youtube") },
+                onOpenWaze = { launchPackage("com.waze", "Waze") },
+                onOpenMaps = { launchPackage("com.google.android.apps.maps", "Google Maps") },
+                onOpenYouTube = { launchPackage("com.google.android.youtube", "YouTube") },
                 onOpenUsbNetwork = { openUsbAndNetworkSettings() },
                 onMediaPrevious = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) },
                 onMediaPlayPause = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) },
                 onMediaNext = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) },
                 onToggleBrightness = { isDay -> applyDayNightBrightness(isDay) },
+                onOpenAppPermissions = { openAppPermissionsSettings() },
+                onOpenNotificationAccess = { openNotificationAccessSettings() },
+                onOpenWriteSettings = { openWriteSettingsPermission() },
+                onRetryObd = { coreService?.refreshObdConnection() },
                 onAnswerOnCar = { CallStateManager.answerOnCar(this) },
                 onAnswerOnPhone = { CallStateManager.answerOnPhone(this) },
                 onRejectCall = { CallStateManager.rejectCall(this) }
@@ -101,6 +107,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openAppPermissionsSettings() {
+        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startSettingsSafely(intent)
+    }
+
+    private fun openNotificationAccessSettings() {
+        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startSettingsSafely(intent)
+    }
+
+    private fun openWriteSettingsPermission() {
+        val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).apply {
+            data = Uri.fromParts("package", packageName, null)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startSettingsSafely(intent)
+    }
+
+    private fun startSettingsSafely(intent: Intent) {
+        try {
+            startActivity(intent)
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun openUsbAndNetworkSettings() {
         lifecycleScope.launch(Dispatchers.Default) {
             if (!isServiceBound) {
@@ -123,8 +163,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun launchPackage(packageName: String) {
-        val intent = packageManager.getLaunchIntentForPackage(packageName) ?: return
+    private fun launchPackage(packageName: String, appLabel: String) {
+        val intent = packageManager.getLaunchIntentForPackage(packageName)
+        if (intent == null) {
+            Toast.makeText(this, "$appLabel no está instalada", Toast.LENGTH_SHORT).show()
+            return
+        }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         startActivity(intent)
     }
