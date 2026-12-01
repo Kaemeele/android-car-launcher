@@ -75,6 +75,9 @@ class MainActivity : ComponentActivity() {
                 onMediaNext = { sendMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) },
                 onVolumeDown = { adjustMediaVolume(AudioManager.ADJUST_LOWER) },
                 onVolumeUp = { adjustMediaVolume(AudioManager.ADJUST_RAISE) },
+                onNavVolumeDown = { adjustNavigationVolume(AudioManager.ADJUST_LOWER) },
+                onNavVolumeUp = { adjustNavigationVolume(AudioManager.ADJUST_RAISE) },
+                onCycleBrightness = { level -> applyWindowAndSystemBrightness(level) },
                 onAnswerOnCar = { CallStateManager.answerOnCar(this) },
                 onAnswerOnPhone = { CallStateManager.answerOnPhone(this) },
                 onRejectCall = { CallStateManager.rejectCall(this) }
@@ -97,6 +100,35 @@ class MainActivity : ComponentActivity() {
                 direction,
                 AudioManager.FLAG_SHOW_UI
             )
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun adjustNavigationVolume(direction: Int) {
+        val streams = listOf(AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_ALARM)
+        for (stream in streams) {
+            try {
+                audioManager.adjustStreamVolume(
+                    stream,
+                    direction,
+                    AudioManager.FLAG_SHOW_UI
+                )
+                return
+            } catch (_: SecurityException) {
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun applyWindowAndSystemBrightness(level: Float) {
+        try {
+            val params = window.attributes
+            params.screenBrightness = level.coerceIn(0.15f, 1.0f)
+            window.attributes = params
+        } catch (_: Exception) {
+        }
+        try {
+            coreService?.applyDayNightBrightness(level >= 0.6f)
         } catch (_: Exception) {
         }
     }

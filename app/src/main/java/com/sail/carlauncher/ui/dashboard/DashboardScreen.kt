@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeDown
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Brightness6
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
 import androidx.compose.material.icons.filled.Close
@@ -101,12 +102,16 @@ fun DashboardScreen(
     onMediaNext: () -> Unit = {},
     onVolumeDown: () -> Unit = {},
     onVolumeUp: () -> Unit = {},
+    onNavVolumeDown: () -> Unit = {},
+    onNavVolumeUp: () -> Unit = {},
+    onCycleBrightness: (Float) -> Unit = {},
     onAnswerOnCar: () -> Unit = {},
     onAnswerOnPhone: () -> Unit = {},
     onRejectCall: () -> Unit = {}
 ) {
     var showDiagnostics by remember { mutableStateOf(false) }
     var showYouTubePanel by remember { mutableStateOf(initialYouTubePanel) }
+    var brightnessStep by remember { mutableIntStateOf(2) }
 
     if (showDiagnostics) {
         DiagnosticsScreen(
@@ -200,15 +205,77 @@ fun DashboardScreen(
                         .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    OfflineVectorMap(
-                        latitude = telemetry.latitude,
-                        longitude = telemetry.longitude,
-                        bearingDeg = telemetry.bearingDeg,
-                        speedKmh = telemetry.speedKmh,
+                    Box(
                         modifier = Modifier
                             .weight(0.70f)
                             .fillMaxHeight()
-                    )
+                    ) {
+                        OfflineVectorMap(
+                            latitude = telemetry.latitude,
+                            longitude = telemetry.longitude,
+                            bearingDeg = telemetry.bearingDeg,
+                            speedKmh = telemetry.speedKmh,
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .padding(12.dp),
+                            shape = RoundedCornerShape(12.dp),
+                            color = OemColors.Surface.copy(alpha = 0.92f),
+                            border = BorderStroke(1.dp, OemColors.SilverBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Navigation,
+                                    contentDescription = null,
+                                    tint = OemColors.RoyalGold,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "NAV",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = OemColors.Silver
+                                )
+                                FilledIconButton(
+                                    onClick = onNavVolumeDown,
+                                    modifier = Modifier.size(36.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = OemColors.SurfaceElevated
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.VolumeDown,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                FilledIconButton(
+                                    onClick = onNavVolumeUp,
+                                    modifier = Modifier.size(36.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                        containerColor = OemColors.RoyalBlue
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
 
                     if (showYouTubePanel) {
                         YouTubeWebViewPanel(
@@ -257,27 +324,53 @@ fun DashboardScreen(
                                         )
                                     }
 
-                                    Button(
-                                        onClick = { showDiagnostics = true },
-                                        modifier = Modifier.height(48.dp),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
-                                        border = BorderStroke(1.dp, OemColors.RoyalGold),
-                                        contentPadding = PaddingValues(horizontal = 12.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.DirectionsCar,
-                                            contentDescription = null,
-                                            tint = OemColors.OkGreen,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "OBD2",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = Color.White
-                                        )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(
+                                            onClick = {
+                                                brightnessStep = (brightnessStep + 1) % 3
+                                                val level = when (brightnessStep) {
+                                                    0 -> 0.25f
+                                                    1 -> 0.60f
+                                                    else -> 1.0f
+                                                }
+                                                onCycleBrightness(level)
+                                            },
+                                            modifier = Modifier.height(48.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
+                                            border = BorderStroke(1.dp, OemColors.SilverBorder),
+                                            contentPadding = PaddingValues(horizontal = 10.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Brightness6,
+                                                contentDescription = null,
+                                                tint = OemColors.RoyalGold,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+
+                                        Button(
+                                            onClick = { showDiagnostics = true },
+                                            modifier = Modifier.height(48.dp),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
+                                            border = BorderStroke(1.dp, OemColors.RoyalGold),
+                                            contentPadding = PaddingValues(horizontal = 12.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.DirectionsCar,
+                                                contentDescription = null,
+                                                tint = OemColors.OkGreen,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = "OBD2",
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Color.White
+                                            )
+                                        }
                                     }
                                 }
 
