@@ -226,7 +226,7 @@ fun DashboardScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(
@@ -237,30 +237,37 @@ fun DashboardScreen(
                                     Column {
                                         Text(
                                             text = clockText,
-                                            fontSize = 36.sp,
+                                            fontSize = 32.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = Color.White,
-                                            lineHeight = 38.sp
+                                            lineHeight = 34.sp,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                         Text(
                                             text = dateText,
-                                            fontSize = 14.sp,
+                                            fontSize = 13.sp,
                                             fontWeight = FontWeight.Medium,
-                                            color = OemColors.Silver
+                                            color = OemColors.Silver,
+                                            maxLines = 1,
+                                            softWrap = false
                                         )
                                     }
 
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
                                         Button(
                                             onClick = {
                                                 isDayBrightness = !isDayBrightness
                                                 onToggleBrightness(isDayBrightness)
                                             },
-                                            modifier = Modifier.height(48.dp),
+                                            modifier = Modifier.size(44.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
                                             border = BorderStroke(1.dp, OemColors.SilverBorder),
-                                            contentPadding = PaddingValues(horizontal = 12.dp)
+                                            contentPadding = PaddingValues(0.dp)
                                         ) {
                                             Icon(
                                                 imageVector = if (isDayBrightness) Icons.Default.Brightness7 else Icons.Default.Brightness4,
@@ -272,24 +279,26 @@ fun DashboardScreen(
 
                                         Button(
                                             onClick = { showDiagnostics = true },
-                                            modifier = Modifier.height(48.dp),
+                                            modifier = Modifier.height(44.dp),
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(containerColor = OemColors.SurfaceElevated),
                                             border = BorderStroke(1.dp, OemColors.RoyalGold),
-                                            contentPadding = PaddingValues(horizontal = 12.dp)
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.DirectionsCar,
                                                 contentDescription = null,
                                                 tint = OemColors.OkGreen,
-                                                modifier = Modifier.size(20.dp)
+                                                modifier = Modifier.size(18.dp)
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Spacer(modifier = Modifier.width(5.dp))
                                             Text(
                                                 text = "OBD2",
                                                 fontSize = 13.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                color = Color.White
+                                                color = Color.White,
+                                                maxLines = 1,
+                                                softWrap = false
                                             )
                                         }
                                     }

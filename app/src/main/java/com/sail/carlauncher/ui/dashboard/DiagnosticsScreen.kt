@@ -67,8 +67,8 @@ fun DiagnosticsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -80,19 +80,20 @@ fun DiagnosticsScreen(
                             text = "DIAGNÓSTICO DEL VEHÍCULO",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.4.sp,
+                            letterSpacing = 1.2.sp,
                             color = OemColors.RoyalGold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
                                 text = "Telemetría OBD2 • Chevrolet Sail",
-                                fontSize = 22.sp,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1
                             )
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
@@ -103,7 +104,7 @@ fun DiagnosticsScreen(
                                 )
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
@@ -123,7 +124,9 @@ fun DiagnosticsScreen(
                                         text = obdData.connectionStatus,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = OemColors.Silver
+                                        color = OemColors.Silver,
+                                        maxLines = 1,
+                                        softWrap = false
                                     )
                                 }
                             }
@@ -132,24 +135,26 @@ fun DiagnosticsScreen(
 
                     Button(
                         onClick = onBack,
-                        modifier = Modifier.height(50.dp),
-                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, OemColors.RoyalGold),
                         colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
-                        contentPadding = PaddingValues(horizontal = 20.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(20.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Volver al Tablero",
-                            fontSize = 15.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
@@ -157,8 +162,8 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.46f),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        .weight(0.47f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     DiagnosticDetailCard(
                         icon = Icons.Default.BatteryChargingFull,
@@ -209,8 +214,8 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.38f),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        .weight(0.39f),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CompactDiagnosticCard(
                         icon = Icons.Default.Speed,
@@ -257,8 +262,8 @@ fun DiagnosticsScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(0.16f),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        .weight(0.14f),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SettingsShortcutButton(
@@ -312,13 +317,13 @@ private fun SettingsShortcutButton(
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, OemColors.SilverBorder),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = OemColors.Surface),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = OemColors.RoyalGold,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
@@ -327,6 +332,7 @@ private fun SettingsShortcutButton(
             fontWeight = FontWeight.Medium,
             color = OemColors.Silver,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -350,8 +356,8 @@ private fun DiagnosticDetailCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -359,7 +365,7 @@ private fun DiagnosticDetailCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -369,24 +375,28 @@ private fun DiagnosticDetailCard(
                     letterSpacing = 0.8.sp,
                     color = OemColors.Silver,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
             Text(
                 text = value,
-                fontSize = 34.sp,
-                lineHeight = 38.sp,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.Bold,
                 color = accentColor,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
+
+            Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = subtitle,
                 fontSize = 13.sp,
-                lineHeight = 17.sp,
                 color = OemColors.TextSecondary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -413,8 +423,8 @@ private fun CompactDiagnosticCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -422,7 +432,7 @@ private fun CompactDiagnosticCard(
                     imageVector = icon,
                     contentDescription = null,
                     tint = OemColors.RoyalGold,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -432,27 +442,32 @@ private fun CompactDiagnosticCard(
                     letterSpacing = 0.6.sp,
                     color = OemColors.TextSecondary,
                     maxLines = 1,
+                    softWrap = false,
                     overflow = TextOverflow.Ellipsis
                 )
             }
 
+            Spacer(modifier = Modifier.height(8.dp))
+
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = value,
-                    fontSize = 28.sp,
-                    lineHeight = 32.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
                     color = accentColor,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.alignByBaseline()
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = unit,
-                    fontSize = 14.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     color = OemColors.Silver,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.alignByBaseline()
                 )
             }
         }
