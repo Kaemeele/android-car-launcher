@@ -1,6 +1,7 @@
 package com.sail.carlauncher.ui.dashboard
 
 import android.app.ActivityOptions
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -795,17 +796,39 @@ private fun launchAppInLeftPane(
 ) {
     val intent = context.packageManager.getLaunchIntentForPackage(packageName)
     if (intent == null) {
-        Toast.makeText(context, "Aplicación no instalada", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Aplicación no instalada ($packageName)", Toast.LENGTH_SHORT).show()
         return
     }
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    val options = ActivityOptions.makeBasic().setLaunchBounds(boundsPx)
     try {
-        val options = ActivityOptions.makeBasic().setLaunchBounds(boundsPx)
-        context.startActivity(intent, options.toBundle())
+        val setWindowingMode = options.javaClass.getMethod(
+            "setLaunchWindowingMode",
+            Int::class.javaPrimitiveType
+        )
+        setWindowingMode.invoke(options, 5)
     } catch (_: Exception) {
-        try {
-            context.startActivity(intent)
-        } catch (_: Exception) {
+    }
+    try {
+        context.startActivity(intent, options.toBundle())
+    } catch (e: Exception) {
+        when (e) {
+            is SecurityException,
+            is IllegalArgumentException,
+            is ActivityNotFoundException -> {
+                try {
+                    context.startActivity(intent)
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(context, "Aplicación no instalada ($packageName)", Toast.LENGTH_SHORT).show()
+                } catch (_: Exception) {
+                }
+            }
+            else -> {
+                try {
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 }
