@@ -28,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -179,6 +180,7 @@ class CarCoreService : Service() {
 
     private fun startTelemetryCollection() {
         serviceScope.launch {
+            delay(150L)
             gpsSource.observeTelemetry { _speedLimitKmh.value }.collect { state ->
                 _telemetry.value = state
             }

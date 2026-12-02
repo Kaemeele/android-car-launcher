@@ -1,5 +1,6 @@
 package com.sail.carlauncher.ui.dashboard
 
+import android.content.res.Resources
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -68,36 +69,20 @@ fun TachyonCompanion(
     val frameIndex = remember { mutableIntStateOf(0) }
 
     if (!isInPreview) {
-        LaunchedEffect(Unit) {
-            withContext(Dispatchers.IO) {
-                val options = BitmapFactory.Options().apply {
-                    inSampleSize = 2
-                }
-                val idle = BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.tachyon_idle,
-                    options
-                )?.asImageBitmap()?.apply { prepareToDraw() }
-                val walk = BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.tachyon_walk,
-                    options
-                )?.asImageBitmap()?.apply { prepareToDraw() }
-                val pat = BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.tachyon_pat,
-                    options
-                )?.asImageBitmap()?.apply { prepareToDraw() }
-                val emote = BitmapFactory.decodeResource(
-                    context.resources,
-                    R.drawable.tachyon_emote,
-                    options
-                )?.asImageBitmap()?.apply { prepareToDraw() }
-
-                idleBitmap = idle
-                walkBitmap = walk
-                patBitmap = pat
-                emoteBitmap = emote
+        val targetFramePx = with(density) { 128.dp.roundToPx() }
+        LaunchedEffect(targetFramePx) {
+            delay(200L)
+            idleBitmap = withContext(Dispatchers.IO) {
+                decodeSampledSheet(context.resources, R.drawable.tachyon_idle, 10, targetFramePx)
+            }
+            walkBitmap = withContext(Dispatchers.IO) {
+                decodeSampledSheet(context.resources, R.drawable.tachyon_walk, 10, targetFramePx)
+            }
+            patBitmap = withContext(Dispatchers.IO) {
+                decodeSampledSheet(context.resources, R.drawable.tachyon_pat, 10, targetFramePx)
+            }
+            emoteBitmap = withContext(Dispatchers.IO) {
+                decodeSampledSheet(context.resources, R.drawable.tachyon_emote, 10, targetFramePx)
             }
         }
     }
@@ -246,4 +231,29 @@ fun TachyonCompanion(
             }
         }
     }
+}
+
+private fun decodeSampledSheet(
+    resources: Resources,
+    resId: Int,
+    columns: Int,
+    targetFramePx: Int
+): ImageBitmap? {
+    val boundsOptions = BitmapFactory.Options().apply {
+        inJustDecodeBounds = true
+    }
+    BitmapFactory.decodeResource(resources, resId, boundsOptions)
+    val frameWidth = boundsOptions.outWidth / columns
+    var sampleSize = 1
+    if (frameWidth > targetFramePx && targetFramePx > 0) {
+        while ((frameWidth / (sampleSize * 2)) >= targetFramePx) {
+            sampleSize *= 2
+        }
+    }
+    val decodeOptions = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+    }
+    return BitmapFactory.decodeResource(resources, resId, decodeOptions)
+        ?.asImageBitmap()
+        ?.apply { prepareToDraw() }
 }
