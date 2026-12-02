@@ -269,7 +269,7 @@ fun DashboardScreen(
                                 onDisable = { isTachyonEnabled = false },
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
-                                    .padding(10.dp)
+                                    .padding(bottom = 8.dp)
                             )
                         }
                     }
