@@ -64,8 +64,8 @@ fun TachyonCompanion(
     var currentState by remember { mutableStateOf(TachyonState.IDLE) }
     var useEmoteAction by remember { mutableStateOf(false) }
     var movingRight by remember { mutableStateOf(true) }
-    var offsetX by remember { mutableFloatStateOf(16f) }
-    var frameIndex by remember { mutableIntStateOf(0) }
+    val offsetX = remember { mutableFloatStateOf(16f) }
+    val frameIndex = remember { mutableIntStateOf(0) }
 
     if (!isInPreview) {
         LaunchedEffect(Unit) {
@@ -73,26 +73,31 @@ fun TachyonCompanion(
                 val options = BitmapFactory.Options().apply {
                     inSampleSize = 2
                 }
-                idleBitmap = BitmapFactory.decodeResource(
+                val idle = BitmapFactory.decodeResource(
                     context.resources,
                     R.drawable.tachyon_idle,
                     options
-                )?.asImageBitmap()
-                walkBitmap = BitmapFactory.decodeResource(
+                )?.asImageBitmap()?.apply { prepareToDraw() }
+                val walk = BitmapFactory.decodeResource(
                     context.resources,
                     R.drawable.tachyon_walk,
                     options
-                )?.asImageBitmap()
-                patBitmap = BitmapFactory.decodeResource(
+                )?.asImageBitmap()?.apply { prepareToDraw() }
+                val pat = BitmapFactory.decodeResource(
                     context.resources,
                     R.drawable.tachyon_pat,
                     options
-                )?.asImageBitmap()
-                emoteBitmap = BitmapFactory.decodeResource(
+                )?.asImageBitmap()?.apply { prepareToDraw() }
+                val emote = BitmapFactory.decodeResource(
                     context.resources,
                     R.drawable.tachyon_emote,
                     options
-                )?.asImageBitmap()
+                )?.asImageBitmap()?.apply { prepareToDraw() }
+
+                idleBitmap = idle
+                walkBitmap = walk
+                patBitmap = pat
+                emoteBitmap = emote
             }
         }
     }
@@ -140,32 +145,33 @@ fun TachyonCompanion(
                     TachyonState.WALK -> 18
                     TachyonState.ACTION -> if (useEmoteAction) 24 else 35
                 }
-                frameIndex = 0
+                frameIndex.intValue = 0
                 while (true) {
                     delay(42L)
                     if (currentState == TachyonState.WALK && maxOffsetPx > 0f) {
-                        val nextX = offsetX + if (movingRight) 3.2f else -3.2f
+                        val nextX = offsetX.floatValue + if (movingRight) 3.2f else -3.2f
                         if (nextX >= maxOffsetPx) {
-                            offsetX = maxOffsetPx
+                            offsetX.floatValue = maxOffsetPx
                             movingRight = false
                         } else if (nextX <= 0f) {
-                            offsetX = 0f
+                            offsetX.floatValue = 0f
                             movingRight = true
                         } else {
-                            offsetX = nextX
+                            offsetX.floatValue = nextX
                         }
                     }
 
-                    if (frameIndex + 1 >= totalFrames) {
+                    val currentFrame = frameIndex.intValue
+                    if (currentFrame + 1 >= totalFrames) {
                         if (currentState == TachyonState.ACTION) {
                             useEmoteAction = !useEmoteAction
                             currentState = TachyonState.IDLE
                             break
                         } else {
-                            frameIndex = 0
+                            frameIndex.intValue = 0
                         }
                     } else {
-                        frameIndex++
+                        frameIndex.intValue = currentFrame + 1
                     }
                 }
             }
@@ -173,7 +179,7 @@ fun TachyonCompanion(
 
         Box(
             modifier = Modifier
-                .offset { IntOffset(offsetX.roundToInt(), 0) }
+                .offset { IntOffset(offsetX.floatValue.roundToInt(), 0) }
                 .size(128.dp)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -225,8 +231,9 @@ fun TachyonCompanion(
                         val columns = 10
                         val frameW = activeSheet.width / columns
                         val frameH = activeSheet.height / activeRows
-                        val col = frameIndex % columns
-                        val row = frameIndex / columns
+                        val idx = frameIndex.intValue
+                        val col = idx % columns
+                        val row = idx / columns
                         drawImage(
                             image = activeSheet,
                             srcOffset = IntOffset(col * frameW, row * frameH),

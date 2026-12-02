@@ -1,11 +1,9 @@
 package com.sail.carlauncher.ui.dashboard
 
-import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Rect
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
@@ -70,8 +68,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
@@ -87,11 +83,12 @@ import com.sail.carlauncher.data.obd.ObdData
 import com.sail.carlauncher.radio.NativeRadioLauncher
 import com.sail.carlauncher.ui.theme.CarTheme
 import com.sail.carlauncher.ui.theme.OemColors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.roundToInt
 
 @Composable
 fun DashboardScreen(
@@ -138,13 +135,10 @@ fun DashboardScreen(
 
     val context = LocalContext.current
     val isInPreview = LocalInspectionMode.current
-    val isRadioAvailable = remember(context, isInPreview) {
-        if (isInPreview) true else NativeRadioLauncher.isRadioAvailable(context)
-    }
+    var isRadioAvailable by remember { mutableStateOf(isInPreview) }
     var refreshKey by remember { mutableIntStateOf(0) }
     var isDayBrightness by remember { mutableStateOf(true) }
     var isTachyonEnabled by remember { mutableStateOf(true) }
-    var leftPaneBounds by remember { mutableStateOf(Rect(0, 0, 896, 720)) }
     var clockText by remember { mutableStateOf("00:32") }
     var dateText by remember { mutableStateOf("Mar, 01 Dic") }
     var mediaTitle by remember {
@@ -153,6 +147,12 @@ fun DashboardScreen(
     var isMediaPlaying by remember { mutableStateOf(isInPreview) }
 
     if (!isInPreview) {
+        LaunchedEffect(Unit) {
+            isRadioAvailable = withContext(Dispatchers.IO) {
+                NativeRadioLauncher.isRadioAvailable(context)
+            }
+        }
+
         LaunchedEffect(refreshKey) {
             val timeFormat = SimpleDateFormat("HH:mm", Locale("es", "CL"))
             val dateFormat = SimpleDateFormat("EEE, dd MMM", Locale("es", "CL"))
@@ -232,15 +232,6 @@ fun DashboardScreen(
                         modifier = Modifier
                             .weight(0.70f)
                             .fillMaxHeight()
-                            .onGloballyPositioned { coordinates ->
-                                val bounds = coordinates.boundsInWindow()
-                                leftPaneBounds = Rect(
-                                    bounds.left.roundToInt(),
-                                    bounds.top.roundToInt(),
-                                    bounds.right.roundToInt(),
-                                    bounds.bottom.roundToInt()
-                                )
-                            }
                     ) {
                         OfflineVectorMap(
                             latitude = telemetry.latitude,
@@ -506,7 +497,7 @@ fun DashboardScreen(
                                         if (isInPreview) {
                                             onOpenWaze()
                                         } else {
-                                            launchAppInLeftPane(context, "com.waze", leftPaneBounds)
+                                            launchAppCleanly(context, "com.waze")
                                         }
                                     },
                                     modifier = Modifier
@@ -522,11 +513,7 @@ fun DashboardScreen(
                                         if (isInPreview) {
                                             onOpenMaps()
                                         } else {
-                                            launchAppInLeftPane(
-                                                context,
-                                                "com.google.android.apps.maps",
-                                                leftPaneBounds
-                                            )
+                                            launchAppCleanly(context, "com.google.android.apps.maps")
                                         }
                                     },
                                     modifier = Modifier
@@ -763,7 +750,7 @@ private fun OemShortcutButton(
             disabledContainerColor = OemColors.Background,
             disabledContentColor = OemColors.TextSecondary
         ),
-        contentPadding = PaddingValues(8.dp)
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -773,12 +760,12 @@ private fun OemShortcutButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (enabled) iconTint else OemColors.TextSecondary,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(22.dp)
             )
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = label,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) Color.White else OemColors.TextSecondary,
                 maxLines = 1,
@@ -789,10 +776,9 @@ private fun OemShortcutButton(
     }
 }
 
-private fun launchAppInLeftPane(
+private fun launchAppCleanly(
     context: Context,
-    packageName: String,
-    boundsPx: Rect
+    packageName: String
 ) {
     val intent = context.packageManager.getLaunchIntentForPackage(packageName)
     if (intent == null) {
@@ -800,36 +786,14 @@ private fun launchAppInLeftPane(
         return
     }
     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val options = ActivityOptions.makeBasic().setLaunchBounds(boundsPx)
     try {
-        val setWindowingMode = options.javaClass.getMethod(
-            "setLaunchWindowingMode",
-            Int::class.javaPrimitiveType
-        )
-        setWindowingMode.invoke(options, 5)
-    } catch (_: Exception) {
-    }
-    try {
-        context.startActivity(intent, options.toBundle())
-    } catch (e: Exception) {
-        when (e) {
-            is SecurityException,
-            is IllegalArgumentException,
-            is ActivityNotFoundException -> {
-                try {
-                    context.startActivity(intent)
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(context, "Aplicación no instalada ($packageName)", Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) {
-                }
-            }
-            else -> {
-                try {
-                    context.startActivity(intent)
-                } catch (_: Exception) {
-                }
-            }
-        }
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Aplicación no instalada ($packageName)", Toast.LENGTH_SHORT).show()
+    } catch (_: SecurityException) {
+        Toast.makeText(context, "Sin permiso para abrir ($packageName)", Toast.LENGTH_SHORT).show()
+    } catch (_: IllegalArgumentException) {
+        Toast.makeText(context, "No se pudo abrir ($packageName)", Toast.LENGTH_SHORT).show()
     }
 }
 
