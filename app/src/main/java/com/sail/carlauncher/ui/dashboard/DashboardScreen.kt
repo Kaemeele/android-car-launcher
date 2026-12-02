@@ -11,6 +11,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Pets
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.PlayArrow
@@ -133,6 +135,7 @@ fun DashboardScreen(
     }
     var refreshKey by remember { mutableIntStateOf(0) }
     var isDayBrightness by remember { mutableStateOf(true) }
+    var isTachyonEnabled by remember { mutableStateOf(true) }
     var clockText by remember { mutableStateOf("00:32") }
     var dateText by remember { mutableStateOf("Mar, 01 Dic") }
     var mediaTitle by remember {
@@ -216,15 +219,60 @@ fun DashboardScreen(
                         .weight(1f),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    OfflineVectorMap(
-                        latitude = telemetry.latitude,
-                        longitude = telemetry.longitude,
-                        bearingDeg = telemetry.bearingDeg,
-                        speedKmh = telemetry.speedKmh,
+                    Box(
                         modifier = Modifier
                             .weight(0.70f)
                             .fillMaxHeight()
-                    )
+                    ) {
+                        OfflineVectorMap(
+                            latitude = telemetry.latitude,
+                            longitude = telemetry.longitude,
+                            bearingDeg = telemetry.bearingDeg,
+                            speedKmh = telemetry.speedKmh,
+                            modifier = Modifier.fillMaxSize()
+                        )
+
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(12.dp)
+                                .clickable { isTachyonEnabled = !isTachyonEnabled },
+                            shape = RoundedCornerShape(10.dp),
+                            color = OemColors.Surface.copy(alpha = 0.9f),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isTachyonEnabled) OemColors.RoyalGold else OemColors.SilverBorder
+                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Pets,
+                                    contentDescription = null,
+                                    tint = if (isTachyonEnabled) OemColors.RoyalGold else OemColors.TextSecondary,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isTachyonEnabled) "Tachyon ON" else "Tachyon OFF",
+                                    color = if (isTachyonEnabled) Color.White else OemColors.TextSecondary,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        if (isTachyonEnabled) {
+                            TachyonCompanion(
+                                onDisable = { isTachyonEnabled = false },
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(10.dp)
+                            )
+                        }
+                    }
 
                     Column(
                         modifier = Modifier
