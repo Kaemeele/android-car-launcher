@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Brightness4
@@ -240,15 +241,15 @@ fun DashboardScreen(
             color = OemColors.Background
         ) {
             BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(14.dp)
+                modifier = Modifier.fillMaxSize()
             ) {
                 val isSplitScreen = maxWidth < 820.dp
 
                 Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(if (isSplitScreen) 10.dp else 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isSplitScreen) 8.dp else 12.dp)
                 ) {
                     AnimatedVisibility(
                         visible = callState.isIncoming,
@@ -288,7 +289,7 @@ fun DashboardScreen(
                         if (isSplitScreen) {
                             Column(
                                 modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 TelemetryMainCard(
                                     telemetry = telemetry,
@@ -297,7 +298,7 @@ fun DashboardScreen(
                                     onOpenDiagnostics = { showDiagnostics = true },
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .weight(0.48f)
+                                        .weight(0.50f)
                                 )
                                 MediaPlayerCard(
                                     title = mediaTitle,
@@ -309,7 +310,7 @@ fun DashboardScreen(
                                     onNext = onMediaNext,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .weight(0.52f)
+                                        .weight(0.50f)
                                 )
                             }
                         } else {
@@ -341,7 +342,7 @@ fun DashboardScreen(
                             }
                         }
 
-                        if (isTachyonEnabled) {
+                        if (isTachyonEnabled && !isSplitScreen) {
                             TachyonCompanion(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
@@ -564,17 +565,20 @@ private fun MediaPlayerCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 22.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(
+                    horizontal = if (isCompact) 14.dp else 22.dp,
+                    vertical = if (isCompact) 10.dp else 18.dp
+                ),
+            verticalArrangement = if (isCompact) Arrangement.SpaceEvenly else Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(if (isCompact) 48.dp else 64.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(if (isCompact) 42.dp else 64.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(OemColors.SurfaceElevated),
                     contentAlignment = Alignment.Center
                 ) {
@@ -582,7 +586,7 @@ private fun MediaPlayerCard(
                         imageVector = Icons.Default.MusicNote,
                         contentDescription = null,
                         tint = OemColors.RoyalGold,
-                        modifier = Modifier.size(if (isCompact) 26.dp else 34.dp)
+                        modifier = Modifier.size(if (isCompact) 22.dp else 34.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -593,10 +597,10 @@ private fun MediaPlayerCard(
                         letterSpacing = 1.2.sp,
                         color = OemColors.RoyalGold
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = title,
-                        fontSize = if (isCompact) 18.sp else 24.sp,
+                        fontSize = if (isCompact) 16.sp else 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White,
                         maxLines = 1,
@@ -604,7 +608,7 @@ private fun MediaPlayerCard(
                     )
                     Text(
                         text = artist,
-                        fontSize = if (isCompact) 13.sp else 16.sp,
+                        fontSize = if (isCompact) 12.sp else 16.sp,
                         color = OemColors.Silver,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -614,14 +618,14 @@ private fun MediaPlayerCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 FilledIconButton(
                     onClick = onPrevious,
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isCompact) 54.dp else 68.dp),
+                        .height(if (isCompact) 46.dp else 68.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.SurfaceElevated)
                 ) {
@@ -629,7 +633,7 @@ private fun MediaPlayerCard(
                         imageVector = Icons.Default.SkipPrevious,
                         contentDescription = null,
                         tint = OemColors.Silver,
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(if (isCompact) 28.dp else 34.dp)
                     )
                 }
 
@@ -637,7 +641,7 @@ private fun MediaPlayerCard(
                     onClick = onPlayPause,
                     modifier = Modifier
                         .weight(1.3f)
-                        .height(if (isCompact) 54.dp else 68.dp),
+                        .height(if (isCompact) 46.dp else 68.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.RoyalBlue)
                 ) {
@@ -645,7 +649,7 @@ private fun MediaPlayerCard(
                         imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                         contentDescription = null,
                         tint = Color.White,
-                        modifier = Modifier.size(38.dp)
+                        modifier = Modifier.size(if (isCompact) 30.dp else 38.dp)
                     )
                 }
 
@@ -653,7 +657,7 @@ private fun MediaPlayerCard(
                     onClick = onNext,
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isCompact) 54.dp else 68.dp),
+                        .height(if (isCompact) 46.dp else 68.dp),
                     shape = RoundedCornerShape(14.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.SurfaceElevated)
                 ) {
@@ -661,7 +665,7 @@ private fun MediaPlayerCard(
                         imageVector = Icons.Default.SkipNext,
                         contentDescription = null,
                         tint = OemColors.Silver,
-                        modifier = Modifier.size(34.dp)
+                        modifier = Modifier.size(if (isCompact) 28.dp else 34.dp)
                     )
                 }
             }
@@ -690,8 +694,11 @@ private fun TelemetryMainCard(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(
+                    horizontal = if (isCompact) 14.dp else 20.dp,
+                    vertical = if (isCompact) 10.dp else 16.dp
+                ),
+            verticalArrangement = if (isCompact) Arrangement.SpaceEvenly else Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -703,7 +710,7 @@ private fun TelemetryMainCard(
                         imageVector = Icons.Default.Speed,
                         contentDescription = null,
                         tint = OemColors.RoyalGold,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -716,7 +723,7 @@ private fun TelemetryMainCard(
                 }
                 Text(
                     text = "Rumbo ${telemetry.bearingDeg.toInt()}°",
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     color = OemColors.TextSecondary
                 )
             }
@@ -728,7 +735,7 @@ private fun TelemetryMainCard(
             ) {
                 Text(
                     text = "${telemetry.speedKmh}",
-                    fontSize = if (isCompact) 54.sp else 76.sp,
+                    fontSize = if (isCompact) 42.sp else 76.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else Color.White,
                     maxLines = 1,
@@ -737,7 +744,7 @@ private fun TelemetryMainCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "km/h",
-                    fontSize = if (isCompact) 18.sp else 22.sp,
+                    fontSize = if (isCompact) 16.sp else 22.sp,
                     fontWeight = FontWeight.Medium,
                     color = OemColors.RoyalGold,
                     modifier = Modifier.alignByBaseline()
@@ -746,13 +753,14 @@ private fun TelemetryMainCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 MiniTelemetryPill(
                     icon = Icons.Default.BatteryChargingFull,
                     label = "Batería",
                     value = if (connected) "${obdData.batteryVoltage}V" else "--",
                     valueColor = if (connected) OemColors.RoyalGold else OemColors.TextSecondary,
+                    isCompact = isCompact,
                     modifier = Modifier.weight(1f)
                 )
                 MiniTelemetryPill(
@@ -760,6 +768,7 @@ private fun TelemetryMainCard(
                     label = "Refrigerante",
                     value = if (connected) "${obdData.coolantTempC}°C" else "--",
                     valueColor = if (!connected) OemColors.TextSecondary else if (obdData.coolantTempC > 102) OemColors.AlertRed else OemColors.OkGreen,
+                    isCompact = isCompact,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -773,6 +782,7 @@ private fun MiniTelemetryPill(
     label: String,
     value: String,
     valueColor: Color,
+    isCompact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -784,7 +794,10 @@ private fun MiniTelemetryPill(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(
+                    horizontal = if (isCompact) 10.dp else 12.dp,
+                    vertical = if (isCompact) 7.dp else 10.dp
+                ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -793,19 +806,19 @@ private fun MiniTelemetryPill(
                     imageVector = icon,
                     contentDescription = null,
                     tint = OemColors.Silver,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(if (isCompact) 15.dp else 18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = label,
-                    fontSize = 12.sp,
+                    fontSize = if (isCompact) 11.sp else 12.sp,
                     color = OemColors.TextSecondary,
                     maxLines = 1
                 )
             }
             Text(
                 text = value,
-                fontSize = 16.sp,
+                fontSize = if (isCompact) 14.sp else 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = valueColor,
                 maxLines = 1
@@ -827,8 +840,8 @@ private fun BottomDockBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isSplitScreen) 72.dp else 86.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+            .height(if (isSplitScreen) 64.dp else 86.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (isSplitScreen) 8.dp else 10.dp)
     ) {
         DockAppButton(
             label = "Waze",
@@ -941,12 +954,40 @@ private fun AppDrawerDialog(
         onDismissRequest = onDismiss,
         containerColor = OemColors.Surface,
         title = {
-            Text(
-                text = "Aplicaciones",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "Aplicaciones",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp
+                )
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.height(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
+                    border = BorderStroke(1.dp, OemColors.RoyalGold),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Volver",
+                        color = Color.White,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
         },
         text = {
             if (apps.isEmpty()) {
