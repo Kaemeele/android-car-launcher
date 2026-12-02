@@ -1,11 +1,15 @@
 package com.sail.carlauncher.ui.dashboard
 
+import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.graphics.Rect
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -65,6 +69,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
@@ -84,6 +90,7 @@ import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 @Composable
 fun DashboardScreen(
@@ -136,6 +143,7 @@ fun DashboardScreen(
     var refreshKey by remember { mutableIntStateOf(0) }
     var isDayBrightness by remember { mutableStateOf(true) }
     var isTachyonEnabled by remember { mutableStateOf(true) }
+    var leftPaneBounds by remember { mutableStateOf(Rect(0, 0, 896, 720)) }
     var clockText by remember { mutableStateOf("00:32") }
     var dateText by remember { mutableStateOf("Mar, 01 Dic") }
     var mediaTitle by remember {
@@ -223,6 +231,15 @@ fun DashboardScreen(
                         modifier = Modifier
                             .weight(0.70f)
                             .fillMaxHeight()
+                            .onGloballyPositioned { coordinates ->
+                                val bounds = coordinates.boundsInWindow()
+                                leftPaneBounds = Rect(
+                                    bounds.left.roundToInt(),
+                                    bounds.top.roundToInt(),
+                                    bounds.right.roundToInt(),
+                                    bounds.bottom.roundToInt()
+                                )
+                            }
                     ) {
                         OfflineVectorMap(
                             latitude = telemetry.latitude,
@@ -484,7 +501,13 @@ fun DashboardScreen(
                                     icon = Icons.Default.Navigation,
                                     containerColor = OemColors.RoyalBlue,
                                     iconTint = Color.White,
-                                    onClick = onOpenWaze,
+                                    onClick = {
+                                        if (isInPreview) {
+                                            onOpenWaze()
+                                        } else {
+                                            launchAppInLeftPane(context, "com.waze", leftPaneBounds)
+                                        }
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
@@ -494,7 +517,17 @@ fun DashboardScreen(
                                     icon = Icons.Default.Map,
                                     containerColor = OemColors.Surface,
                                     iconTint = OemColors.RoyalGold,
-                                    onClick = onOpenMaps,
+                                    onClick = {
+                                        if (isInPreview) {
+                                            onOpenMaps()
+                                        } else {
+                                            launchAppInLeftPane(
+                                                context,
+                                                "com.google.android.apps.maps",
+                                                leftPaneBounds
+                                            )
+                                        }
+                                    },
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
@@ -751,6 +784,28 @@ private fun OemShortcutButton(
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
+        }
+    }
+}
+
+private fun launchAppInLeftPane(
+    context: Context,
+    packageName: String,
+    boundsPx: Rect
+) {
+    val intent = context.packageManager.getLaunchIntentForPackage(packageName)
+    if (intent == null) {
+        Toast.makeText(context, "Aplicación no instalada", Toast.LENGTH_SHORT).show()
+        return
+    }
+    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        val options = ActivityOptions.makeBasic().setLaunchBounds(boundsPx)
+        context.startActivity(intent, options.toBundle())
+    } catch (_: Exception) {
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
         }
     }
 }
