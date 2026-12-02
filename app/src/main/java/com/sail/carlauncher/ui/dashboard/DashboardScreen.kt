@@ -1,6 +1,5 @@
 package com.sail.carlauncher.ui.dashboard
 
-import android.app.ActivityOptions
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
@@ -68,9 +67,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -159,10 +159,11 @@ fun DashboardScreen(
     var isRadioAvailable by remember { mutableStateOf(isInPreview) }
     var isDayBrightness by remember { mutableStateOf(true) }
     var isTachyonEnabled by remember { mutableStateOf(true) }
+    var isOfflineMapVisible by remember { mutableStateOf(true) }
     var showAppDrawer by remember { mutableStateOf(false) }
     var installedApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
 
-    var clockText by remember { mutableStateOf("23:35") }
+    var clockText by remember { mutableStateOf("23:45") }
     var dateText by remember { mutableStateOf("Mar, 01 Dic") }
     var mediaTitle by remember {
         mutableStateOf(if (isInPreview) "Midnight Drive Mix" else "Sin reproducción")
@@ -240,9 +241,7 @@ fun DashboardScreen(
             modifier = Modifier.fillMaxSize(),
             color = OemColors.Background
         ) {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxSize()
-            ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val isSplitScreen = maxWidth < 820.dp
 
                 Column(
@@ -272,6 +271,11 @@ fun DashboardScreen(
                         isSplitScreen = isSplitScreen,
                         isDayBrightness = isDayBrightness,
                         isTachyonEnabled = isTachyonEnabled,
+                        showBackToMain = !isOfflineMapVisible || showAppDrawer,
+                        onBackToMain = {
+                            showAppDrawer = false
+                            isOfflineMapVisible = true
+                        },
                         onToggleBrightness = {
                             isDayBrightness = !isDayBrightness
                             onToggleBrightness(isDayBrightness)
@@ -313,6 +317,61 @@ fun DashboardScreen(
                                         .weight(0.50f)
                                 )
                             }
+                        } else if (isOfflineMapVisible) {
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(0.54f)
+                                        .fillMaxHeight()
+                                ) {
+                                    OfflineVectorMap(
+                                        latitude = telemetry.latitude,
+                                        longitude = telemetry.longitude,
+                                        bearingDeg = telemetry.bearingDeg,
+                                        speedKmh = telemetry.speedKmh,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    if (isTachyonEnabled) {
+                                        TachyonCompanion(
+                                            modifier = Modifier
+                                                .align(Alignment.BottomStart)
+                                                .padding(start = 6.dp, bottom = 6.dp)
+                                        )
+                                    }
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(0.46f)
+                                        .fillMaxHeight(),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    TelemetryMainCard(
+                                        telemetry = telemetry,
+                                        obdData = obdData,
+                                        isCompact = false,
+                                        onOpenDiagnostics = { showDiagnostics = true },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(0.52f)
+                                    )
+                                    MediaPlayerCard(
+                                        title = mediaTitle,
+                                        artist = mediaArtist,
+                                        isPlaying = isMediaPlaying,
+                                        isCompact = false,
+                                        onPrevious = onMediaPrevious,
+                                        onPlayPause = onMediaPlayPause,
+                                        onNext = onMediaNext,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .weight(0.48f)
+                                    )
+                                }
+                            }
                         } else {
                             Row(
                                 modifier = Modifier.fillMaxSize(),
@@ -340,14 +399,13 @@ fun DashboardScreen(
                                         .fillMaxHeight()
                                 )
                             }
-                        }
-
-                        if (isTachyonEnabled && !isSplitScreen) {
-                            TachyonCompanion(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .padding(start = 6.dp, bottom = 4.dp)
-                            )
+                            if (isTachyonEnabled) {
+                                TachyonCompanion(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomStart)
+                                        .padding(start = 6.dp, bottom = 6.dp)
+                                )
+                            }
                         }
                     }
 
@@ -355,10 +413,12 @@ fun DashboardScreen(
                         isSplitScreen = isSplitScreen,
                         isRadioAvailable = isRadioAvailable,
                         onOpenWaze = {
-                            if (isInPreview) onOpenWaze() else launchAppInSplitScreen(context, "com.waze")
+                            isOfflineMapVisible = false
+                            if (isInPreview) onOpenWaze() else launchAppCleanly(context, "com.waze")
                         },
                         onOpenMaps = {
-                            if (isInPreview) onOpenMaps() else launchAppInSplitScreen(context, "com.google.android.apps.maps")
+                            isOfflineMapVisible = false
+                            if (isInPreview) onOpenMaps() else launchAppCleanly(context, "com.google.android.apps.maps")
                         },
                         onOpenRadio = {
                             if (!isInPreview) NativeRadioLauncher.openRadio(context)
@@ -391,6 +451,8 @@ private fun TopStatusBar(
     isSplitScreen: Boolean,
     isDayBrightness: Boolean,
     isTachyonEnabled: Boolean,
+    showBackToMain: Boolean,
+    onBackToMain: () -> Unit,
     onToggleBrightness: () -> Unit,
     onToggleTachyon: () -> Unit,
     onOpenDiagnostics: () -> Unit,
@@ -414,6 +476,31 @@ private fun TopStatusBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (showBackToMain) {
+                    Button(
+                        onClick = onBackToMain,
+                        modifier = Modifier.height(42.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = OemColors.RoyalBlue),
+                        border = BorderStroke(1.dp, OemColors.RoyalGold),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Volver",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
                 Text(
                     text = clockText,
                     fontSize = if (isSplitScreen) 28.sp else 36.sp,
@@ -562,111 +649,124 @@ private fun MediaPlayerCard(
         color = OemColors.Surface,
         border = BorderStroke(1.dp, OemColors.SilverBorder)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    horizontal = if (isCompact) 14.dp else 22.dp,
-                    vertical = if (isCompact) 10.dp else 18.dp
-                ),
-            verticalArrangement = if (isCompact) Arrangement.SpaceEvenly else Arrangement.SpaceBetween
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            OemColors.SurfaceElevated.copy(alpha = 0.45f),
+                            OemColors.Surface
+                        )
+                    )
+                )
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(
+                        horizontal = if (isCompact) 14.dp else 20.dp,
+                        vertical = if (isCompact) 10.dp else 16.dp
+                    ),
+                verticalArrangement = Arrangement.SpaceEvenly
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(if (isCompact) 42.dp else 64.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(OemColors.SurfaceElevated),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MusicNote,
-                        contentDescription = null,
-                        tint = OemColors.RoyalGold,
-                        modifier = Modifier.size(if (isCompact) 22.dp else 34.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "MULTIMEDIA",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp,
-                        color = OemColors.RoyalGold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = title,
-                        fontSize = if (isCompact) 16.sp else 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = artist,
-                        fontSize = if (isCompact) 12.sp else 16.sp,
-                        color = OemColors.Silver,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilledIconButton(
-                    onClick = onPrevious,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(if (isCompact) 46.dp else 68.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.SurfaceElevated)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SkipPrevious,
-                        contentDescription = null,
-                        tint = OemColors.Silver,
-                        modifier = Modifier.size(if (isCompact) 28.dp else 34.dp)
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(if (isCompact) 42.dp else 56.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(OemColors.SurfaceElevated),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MusicNote,
+                            contentDescription = null,
+                            tint = OemColors.RoyalGold,
+                            modifier = Modifier.size(if (isCompact) 22.dp else 30.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "MULTIMEDIA",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 1.2.sp,
+                            color = OemColors.RoyalGold
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = title,
+                            fontSize = if (isCompact) 16.sp else 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = artist,
+                            fontSize = if (isCompact) 12.sp else 14.sp,
+                            color = OemColors.Silver,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
 
-                FilledIconButton(
-                    onClick = onPlayPause,
-                    modifier = Modifier
-                        .weight(1.3f)
-                        .height(if (isCompact) 46.dp else 68.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.RoyalBlue)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(if (isCompact) 30.dp else 38.dp)
-                    )
-                }
+                    FilledIconButton(
+                        onClick = onPrevious,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(if (isCompact) 46.dp else 58.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.SurfaceElevated)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipPrevious,
+                            contentDescription = null,
+                            tint = OemColors.Silver,
+                            modifier = Modifier.size(if (isCompact) 28.dp else 32.dp)
+                        )
+                    }
 
-                FilledIconButton(
-                    onClick = onNext,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(if (isCompact) 46.dp else 68.dp),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.SurfaceElevated)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.SkipNext,
-                        contentDescription = null,
-                        tint = OemColors.Silver,
-                        modifier = Modifier.size(if (isCompact) 28.dp else 34.dp)
-                    )
+                    FilledIconButton(
+                        onClick = onPlayPause,
+                        modifier = Modifier
+                            .weight(1.3f)
+                            .height(if (isCompact) 46.dp else 58.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.RoyalBlue)
+                    ) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(if (isCompact) 30.dp else 36.dp)
+                        )
+                    }
+
+                    FilledIconButton(
+                        onClick = onNext,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(if (isCompact) 46.dp else 58.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = OemColors.SurfaceElevated)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SkipNext,
+                            contentDescription = null,
+                            tint = OemColors.Silver,
+                            modifier = Modifier.size(if (isCompact) 28.dp else 32.dp)
+                        )
+                    }
                 }
             }
         }
@@ -682,6 +782,7 @@ private fun TelemetryMainCard(
     modifier: Modifier = Modifier
 ) {
     val connected = obdData.isConnected && !obdData.isSimulated
+    val speedProgress = (telemetry.speedKmh / 160f).coerceIn(0f, 1f)
     Surface(
         modifier = modifier.clickable(onClick = onOpenDiagnostics),
         shape = RoundedCornerShape(16.dp),
@@ -698,7 +799,7 @@ private fun TelemetryMainCard(
                     horizontal = if (isCompact) 14.dp else 20.dp,
                     vertical = if (isCompact) 10.dp else 16.dp
                 ),
-            verticalArrangement = if (isCompact) Arrangement.SpaceEvenly else Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.SpaceEvenly
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -728,26 +829,40 @@ private fun TelemetryMainCard(
                 )
             }
 
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.Center
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    text = "${telemetry.speedKmh}",
-                    fontSize = if (isCompact) 42.sp else 76.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else Color.White,
-                    maxLines = 1,
-                    modifier = Modifier.alignByBaseline()
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "km/h",
-                    fontSize = if (isCompact) 16.sp else 22.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = OemColors.RoyalGold,
-                    modifier = Modifier.alignByBaseline()
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "${telemetry.speedKmh}",
+                        fontSize = if (isCompact) 42.sp else 58.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else Color.White,
+                        maxLines = 1,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = "km/h",
+                        fontSize = if (isCompact) 16.sp else 20.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = OemColors.RoyalGold,
+                        modifier = Modifier.alignByBaseline()
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { speedProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(4.dp)),
+                    color = if (telemetry.isSpeedLimitExceeded) OemColors.AlertRed else OemColors.RoyalBlue,
+                    trackColor = OemColors.SurfaceElevated
                 )
             }
 
@@ -796,7 +911,7 @@ private fun MiniTelemetryPill(
                 .fillMaxWidth()
                 .padding(
                     horizontal = if (isCompact) 10.dp else 12.dp,
-                    vertical = if (isCompact) 7.dp else 10.dp
+                    vertical = if (isCompact) 7.dp else 9.dp
                 ),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
@@ -806,7 +921,7 @@ private fun MiniTelemetryPill(
                     imageVector = icon,
                     contentDescription = null,
                     tint = OemColors.Silver,
-                    modifier = Modifier.size(if (isCompact) 15.dp else 18.dp)
+                    modifier = Modifier.size(if (isCompact) 15.dp else 17.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
@@ -818,7 +933,7 @@ private fun MiniTelemetryPill(
             }
             Text(
                 text = value,
-                fontSize = if (isCompact) 14.sp else 16.sp,
+                fontSize = if (isCompact) 14.sp else 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = valueColor,
                 maxLines = 1
@@ -840,7 +955,7 @@ private fun BottomDockBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (isSplitScreen) 64.dp else 86.dp),
+            .height(if (isSplitScreen) 64.dp else 82.dp),
         horizontalArrangement = Arrangement.spacedBy(if (isSplitScreen) 8.dp else 10.dp)
     ) {
         DockAppButton(
@@ -928,12 +1043,12 @@ private fun DockAppButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (enabled) iconTint else OemColors.TextSecondary,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = label,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) Color.White else OemColors.TextSecondary,
                 maxLines = 1,
@@ -1028,11 +1143,7 @@ private fun AppDrawerDialog(
                 }
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cerrar", color = OemColors.RoyalGold, fontWeight = FontWeight.Bold)
-            }
-        }
+        confirmButton = {}
     )
 }
 
@@ -1162,29 +1273,6 @@ private fun IncomingCallCockpitBanner(
     }
 }
 
-private fun launchAppInSplitScreen(
-    context: Context,
-    packageName: String
-) {
-    val intent = context.packageManager.getLaunchIntentForPackage(packageName)
-    if (intent == null) {
-        Toast.makeText(context, "Aplicación no instalada ($packageName)", Toast.LENGTH_SHORT).show()
-        return
-    }
-    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-    try {
-        val options = ActivityOptions.makeBasic()
-        context.startActivity(intent, options.toBundle())
-    } catch (e: Exception) {
-        when (e) {
-            is SecurityException,
-            is IllegalArgumentException,
-            is ActivityNotFoundException -> launchAppCleanly(context, packageName)
-            else -> launchAppCleanly(context, packageName)
-        }
-    }
-}
-
 private fun launchAppCleanly(
     context: Context,
     packageName: String
@@ -1236,6 +1324,8 @@ fun DashboardScreenPreview() {
             speedKmh = 68,
             bearingDeg = 142f,
             altitudeMeters = 570.0,
+            latitude = -33.4489,
+            longitude = -70.6693,
             isSpeedLimitExceeded = false
         ),
         obdData = ObdData(
