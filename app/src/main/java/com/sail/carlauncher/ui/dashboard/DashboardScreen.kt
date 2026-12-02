@@ -266,7 +266,6 @@ fun DashboardScreen(
 
                         if (isTachyonEnabled) {
                             TachyonCompanion(
-                                onDisable = { isTachyonEnabled = false },
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .padding(bottom = 8.dp)
