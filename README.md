@@ -1,6 +1,6 @@
-# SailCarLauncher
+# Android Car Launcher
 
-Launcher automotriz personalizado en Kotlin + Jetpack Compose (Material 3) para pantalla Android de 9 pulgadas (1280x720 landscape) en Chevrolet Sail 2024.
+Launcher automotriz personalizado en Kotlin + Jetpack Compose (Material 3) para pantallas Android de 9 pulgadas (1280x720 landscape) en vehículos.
 
 ## Características
 - Activación por botón físico del volante (`KEYCODE_VOICE_ASSIST`, `KEYCODE_HEADSETHOOK`, `KEYCODE_MEDIA_PLAY_PAUSE`) y botón táctil grande de voz (`SpeechRecognizer` en `es-CL` / `es-419`).
